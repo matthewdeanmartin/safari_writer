@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import patch
 
-from safari_writer.app import SafariWriterApp
+from safari_shell.app import SafariWriterApp
 from safari_writer.screens.file_ops import ConfirmScreen
 from safari_writer.screens.main_menu import (
     COL1_ITEMS,
@@ -159,7 +159,7 @@ class TestActionQuitOverride:
             lambda screen, callback=None, **_: pushed.append(screen),
         )
 
-        with patch("safari_writer.app.write_backup", side_effect=fail_backup):
+        with patch("safari_shell.app.write_backup", side_effect=fail_backup):
             app._action_quit()
 
         assert messages == ["Final backup failed: disk full"]

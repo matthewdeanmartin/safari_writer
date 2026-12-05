@@ -8,10 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Replace HTTPX with HTTPX2 for Reader downloads and feed/article fetching; HTTPX2 uses the operating system trust store for HTTPS verification.
 - Improvements to web version and sample app
-- Requires Python 3.11 or newer; Python 3.10 is no longer supported.
+- The editor now wraps paragraphs at the window width on screen instead of inserting line breaks into the document. Up and Down move through wrapped lines; code files scroll sideways instead of wrapping.
+- Undo now works a word at a time instead of a letter at a time, and Ctrl+Y redoes.
+- New keys for codes that terminals swallowed: paragraph mark is Alt+P (was Ctrl+M), superscript Alt+U (was Ctrl+[), subscript Alt+D (was Ctrl+]). Typing @ now always types @ in .sfw documents too; use Alt+M for a mail-merge field.
+- Requires Python 3.15. Older Python versions are no longer supported.
+- The editor status bar shows the real Caps Lock state on Windows (Uppercase/Lowercase), and no Caps label on systems where the terminal can't report it. The Caps Lock key binding, which terminals never send, is removed.
 
 ### Added
 - Python 3.15 support.
+- Click in the editor to move the cursor.
+
+### Fixed
+- Typing a backslash (for example a Windows path) no longer crashes the editor when the cursor sits right after it.
+- Typing past the right margin no longer splits a line into two lines in the saved file.
+- The @ key types @ in every file type (it used to type nothing in code, Markdown and plain-text files).
+- Typing and moving the cursor stay fast in long documents (about 2 ms per key on a 10,000-line file, down from about a quarter of a second); syntax highlighting for code runs in the background.
+- The editor status bar shows the Insert/Type-over and Caps labels again; they were being swallowed as formatting markup. Messages and file names containing [ or backslashes also display correctly.
+- The editor uses the theme's colours (white on blue in Classic Blue) instead of white on black.
+- Tabs and wide characters (such as CJK text and emoji) no longer put the cursor in the wrong place.
+- python -m safari_writer now starts Safari Writer (it failed with "No module named safari_writer.__main__").
+- Print preview wraps paragraphs to the page margins (long paragraphs ran off the right edge after the editor switched to on-screen wrapping).
+- Print preview: a paragraph mark in the middle of a line starts a new indented paragraph instead of disappearing.
+- Print preview shows superscript and subscript text (x², H₂O, or a highlighted style for letters without a raised/lowered form).
+- Print preview no longer crashes or drops text on backslashes and [brackets] (e.g. Windows paths before bold text, headings like 'Arrays [x]'); the same fix applies to the Mastodon post preview.
+- Full justification (Global Format J=1) now justifies text in the print preview.
+- PDF and PostScript export wrap paragraphs to the margins (long paragraphs ran off the page after the editor switched to on-screen wrapping); bold and other formatting carry across the line breaks.
+- python -m safari_base, python -m safari_fed and python -m safari_view now start their apps, like the other Safari modules.
 
 ## [0.1.5] - 2026-03-14
 ### Fixed

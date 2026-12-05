@@ -1,3 +1,5 @@
+> **Status: FROZEN** (since 2026-12-05). This module is kept, not abandoned, but it is not evolving during the current epic. Only mechanical changes needed to keep it building and passing tests are allowed. See `spec/ROADMAP.md`.
+
 # Spec: Safari Feed
 
 ## Purpose

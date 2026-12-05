@@ -1,3 +1,5 @@
+> **Status: NEEDS DESIGN** (since 2026-12-05). Do not write new Safari Base feature code until an analysis and design document has been reviewed by the maintainer. This file is input to that analysis, not an approved plan. See `spec/ROADMAP.md`.
+
 I looked up both pieces: the Python `dbf` library and the dBASE/xBase command language. The most useful finding is that Python’s `dbf` package is a **table/file library**, not a dBASE language runtime. It explicitly supports **dBase III** tables, along with Clipper, FoxPro, and Visual FoxPro formats; it handles unicode text, code pages, memos, and null fields, but it does **not** support on-disk index files and some later field types. So it is a reasonable storage backend for a dBASE III+ interpreter, but you still need to build the parser, runtime, work-area model, and command semantics yourself. ([PyPI][1])
 
 Below is a compact implementation spec for a **headless dBASE III+ execution engine** aimed at “DML + DDL + easy OS-ish commands,” using Python and `dbf` as the DBF layer.

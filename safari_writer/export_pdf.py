@@ -9,15 +9,15 @@ from typing import TYPE_CHECKING
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
+from safari_writer.format_codec import expand_paragraph_marks, wrap_for_print
 from safari_writer.heading_numbering import next_heading_number
 from safari_writer.state import GlobalFormat
 
 if TYPE_CHECKING:
+    from safari_core.mail_merge_db import MailMergeDB
     from safari_writer.export_ps import _Span
-    from safari_writer.mail_merge_db import MailMergeDB
 
-from safari_writer.export_ps import _FONTS, _PAGE_H, _PAGE_W, _parse_spans, _strip
-from safari_writer.screens.editor import (
+from safari_writer.editor.codes import (
     CTRL_CENTER,
     CTRL_CHAIN,
     CTRL_EJECT,
@@ -28,6 +28,7 @@ from safari_writer.screens.editor import (
     CTRL_PARA,
     CTRL_RIGHT,
 )
+from safari_writer.export_ps import _FONTS, _PAGE_H, _PAGE_W, _parse_spans, _strip
 
 __all__ = ["export_pdf"]
 
@@ -60,7 +61,7 @@ def export_pdf(
 
     has_merge = any(CTRL_MERGE in line for line in buffer)
     if has_merge and db is not None and db.records:
-        from safari_writer.mail_merge_db import apply_mail_merge_to_buffer
+        from safari_core.mail_merge_db import apply_mail_merge_to_buffer
 
         for rec_idx in range(len(db.records)):
             original_records = db.records
@@ -76,6 +77,10 @@ def export_pdf(
 
 
 def _render_single(pdf: Canvas, buffer: list[str], fmt: GlobalFormat) -> None:
+    buffer = expand_paragraph_marks(buffer)
+    buffer = wrap_for_print(
+        buffer, max(fmt.right_margin - fmt.left_margin, 10), fmt.para_indent
+    )
     reg_font, bold_font, font_size = _FONTS.get(fmt.type_font, _FONTS[1])
     char_width = _char_width(font_size)
     line_height = font_size * (fmt.line_spacing / 2.0) * 1.2

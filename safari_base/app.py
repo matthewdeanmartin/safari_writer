@@ -9,7 +9,7 @@ from textual.app import App
 
 from safari_base.database import BaseSession, ensure_database
 from safari_base.screen import SafariBaseScreen
-from safari_writer.themes import DEFAULT_THEME, THEMES
+from safari_core.themes import DEFAULT_THEME, THEMES
 
 __all__ = ["SafariBaseApp"]
 

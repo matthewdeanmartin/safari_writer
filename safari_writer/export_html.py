@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from safari_writer.state import GlobalFormat
 
 if TYPE_CHECKING:
-    from safari_writer.mail_merge_db import MailMergeDB
+    from safari_core.mail_merge_db import MailMergeDB
 
 __all__ = ["export_html"]
 

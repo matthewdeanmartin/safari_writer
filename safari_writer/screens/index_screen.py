@@ -15,7 +15,7 @@ from textual.containers import Container
 from textual.screen import Screen
 from textual.widgets import Static
 
-from safari_writer.windows_api import get_kernel32
+from safari_core.windows_api import get_kernel32
 
 
 def _find_external_drives() -> list[Path]:

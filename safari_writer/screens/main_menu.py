@@ -9,7 +9,7 @@ from textual.screen import Screen
 from textual.timer import Timer
 from textual.widgets import Static
 
-import safari_writer.locale_info as _locale_info
+import safari_core.locale_info as _locale_info
 from safari_writer.path_utils import leaf_name
 
 
@@ -352,7 +352,7 @@ class MainMenuScreen(Screen):
             self.action_menu_action(action)
 
     def _clock_text(self) -> str:
-        from safari_writer.locale_info import format_datetime
+        from safari_core.locale_info import format_datetime
 
         return format_datetime(datetime.now(), style="full")
 
@@ -370,7 +370,7 @@ class MainMenuScreen(Screen):
     def _context_text(self) -> str:
         from pathlib import Path
 
-        from safari_writer.locale_info import LANGUAGE
+        from safari_core.locale_info import LANGUAGE
 
         state = self.app.state  # type: ignore[attr-defined]
 

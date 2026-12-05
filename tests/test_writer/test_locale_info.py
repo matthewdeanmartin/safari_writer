@@ -1,4 +1,4 @@
-"""Unit tests for safari_writer.locale_info (i18n Level 0, 1, 2)."""
+"""Unit tests for safari_core.locale_info (i18n Level 0, 1, 2)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from unittest.mock import patch
 
-from safari_writer.locale_info import (
+from safari_core.locale_info import (
     _normalize_tag,
     available_languages,
     format_datetime,
@@ -70,8 +70,8 @@ class TestGetLocale:
 
     def test_windows_without_windll_falls_back_to_env(self):
         with (
-            patch("safari_writer.locale_info.platform.system", return_value="Windows"),
-            patch("safari_writer.locale_info.get_kernel32", return_value=None),
+            patch("safari_core.locale_info.platform.system", return_value="Windows"),
+            patch("safari_core.locale_info.get_kernel32", return_value=None),
             patch.dict(os.environ, {"LANG": "de_DE.UTF-8"}, clear=True),
         ):
             assert get_locale() == "de_DE"
@@ -79,7 +79,7 @@ class TestGetLocale:
 
 class TestRefresh:
     def test_refresh_updates_module_vars(self):
-        import safari_writer.locale_info as li
+        import safari_core.locale_info as li
 
         with patch.dict(os.environ, {"SAFARI_LOCALE": "ko_KR"}):
             refresh()
@@ -192,7 +192,7 @@ class TestGetTranslation:
             encoding="utf-8",
         )
 
-        import safari_writer.locale_info as li
+        import safari_core.locale_info as li
 
         monkeypatch.setattr(li, "_LOCALES_DIR", tmp_path / "locales")
         li._translation_cache.clear()

@@ -6,21 +6,21 @@ import importlib
 import json
 from pathlib import Path
 
+import safari_shell.app as app_module
 import safari_writer
-import safari_writer.app as app_module
 import safari_writer.export_md as export_md_module
 import safari_writer.export_ps as export_ps_module
 import safari_writer.state as state_module
+from safari_core import mail_merge_db
+from safari_shell import cli_types
+from safari_shell.cli import build_startup_request, main, parse_args
+from safari_shell.cli_types import StartupRequest
 from safari_writer import (
     ansi_preview,
-    cli_types,
     document_io,
     format_codec,
-    mail_merge_db,
     proofing,
 )
-from safari_writer.cli_types import StartupRequest
-from safari_writer.main import build_startup_request, main, parse_args
 from safari_writer.screens.editor import CTRL_BOLD, CTRL_MERGE
 
 export_pdf_module = importlib.import_module("safari_writer.export_pdf")
@@ -116,11 +116,13 @@ def test_public_submodule_exports_are_explicit():
     assert format_codec.__all__ == [
         "decode_sfw",
         "encode_sfw",
+        "expand_paragraph_marks",
         "extract_sfw_metadata",
         "has_controls",
         "inject_sfw_metadata",
         "is_sfw",
         "strip_controls",
+        "wrap_for_print",
     ]
     assert state_module.__all__ == ["AppState", "GlobalFormat"]
     assert proofing.__all__ == [
@@ -227,14 +229,14 @@ def test_main_default_invocation_launches_menu(monkeypatch):
         return 0
 
     monkeypatch.setattr(
-        "safari_writer.main.load_settings",
+        "safari_shell.cli.load_settings",
         lambda: {"splash_style": "logo"},
     )
     monkeypatch.setattr(
-        "safari_writer.main.maybe_show_splash",
+        "safari_shell.cli.maybe_show_splash",
         lambda *, no_splash, style: splash_calls.append((no_splash, style)),
     )
-    monkeypatch.setattr("safari_writer.main._launch_tui", fake_launch)
+    monkeypatch.setattr("safari_shell.cli._launch_tui", fake_launch)
 
     exit_code = main([])
 
@@ -247,15 +249,15 @@ def test_main_passes_no_splash_flag_to_tui_launch(monkeypatch):
     splash_calls: list[tuple[bool, object | None]] = []
 
     monkeypatch.setattr(
-        "safari_writer.main.load_settings",
+        "safari_shell.cli.load_settings",
         lambda: {"splash_style": "fancy"},
     )
     monkeypatch.setattr(
-        "safari_writer.main.maybe_show_splash",
+        "safari_shell.cli.maybe_show_splash",
         lambda *, no_splash, style: splash_calls.append((no_splash, style)),
     )
     monkeypatch.setattr(
-        "safari_writer.main._launch_tui", lambda state, request, args: 0
+        "safari_shell.cli._launch_tui", lambda state, request, args: 0
     )
 
     exit_code = main(["--no-splash"])
@@ -274,7 +276,7 @@ def test_main_tui_edit_loads_file_and_request(monkeypatch, tmp_path):
         captured["request"] = request
         return 0
 
-    monkeypatch.setattr("safari_writer.main._launch_tui", fake_launch)
+    monkeypatch.setattr("safari_shell.cli._launch_tui", fake_launch)
 
     exit_code = main(
         [
@@ -307,7 +309,7 @@ def test_main_honors_cwd_for_bare_file(monkeypatch, tmp_path):
         captured["request"] = request
         return 0
 
-    monkeypatch.setattr("safari_writer.main._launch_tui", fake_launch)
+    monkeypatch.setattr("safari_shell.cli._launch_tui", fake_launch)
 
     exit_code = main(["--cwd", str(subdir), "draft.sfw"])
 
@@ -324,7 +326,7 @@ def test_main_opens_missing_file_as_blank_named_document(monkeypatch, tmp_path):
         captured["request"] = request
         return 0
 
-    monkeypatch.setattr("safari_writer.main._launch_tui", fake_launch)
+    monkeypatch.setattr("safari_shell.cli._launch_tui", fake_launch)
 
     exit_code = main(["tui", "edit", "--file", str(missing)])
 
@@ -344,7 +346,7 @@ def test_main_sets_read_only_state_for_supported_destination(monkeypatch, tmp_pa
         captured["request"] = request
         return 0
 
-    monkeypatch.setattr("safari_writer.main._launch_tui", fake_launch)
+    monkeypatch.setattr("safari_shell.cli._launch_tui", fake_launch)
 
     exit_code = main(["tui", "edit", "--file", str(document), "--read-only"])
 
@@ -429,7 +431,7 @@ def test_build_startup_request_for_pdf_print_target():
 def test_proof_check_exit_codes(monkeypatch, capsys, tmp_path):
     document = tmp_path / "draft.txt"
     document.write_text("teh word")
-    monkeypatch.setattr("safari_writer.main.make_checker", lambda: FakeChecker({"teh"}))
+    monkeypatch.setattr("safari_shell.cli.make_checker", lambda: FakeChecker({"teh"}))
 
     exit_code = main(["proof", "check", str(document)])
 
@@ -441,7 +443,7 @@ def test_proof_check_exit_codes(monkeypatch, capsys, tmp_path):
 def test_proof_list_json(monkeypatch, capsys, tmp_path):
     document = tmp_path / "draft.txt"
     document.write_text("teh word")
-    monkeypatch.setattr("safari_writer.main.make_checker", lambda: FakeChecker({"teh"}))
+    monkeypatch.setattr("safari_shell.cli.make_checker", lambda: FakeChecker({"teh"}))
 
     exit_code = main(["proof", "list", str(document), "--json"])
 
@@ -452,7 +454,7 @@ def test_proof_list_json(monkeypatch, capsys, tmp_path):
 
 def test_proof_suggest_outputs_candidates(monkeypatch, capsys):
     monkeypatch.setattr(
-        "safari_writer.main.make_checker",
+        "safari_shell.cli.make_checker",
         lambda: FakeChecker(suggestions={"teh": ["the", "tech"]}),
     )
 

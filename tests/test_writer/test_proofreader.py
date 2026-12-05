@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from textual.widgets import Static
 
-from safari_writer.app import SafariWriterApp
+from safari_shell.app import SafariWriterApp
 from safari_writer.screens.proofreader import (
     MODE_CORRECT,
     MODE_CORRECT_CONFIRM,

@@ -21,8 +21,6 @@ markdown_extensions:
 exclude_docs: |
   /README.md
 
-not_in_nav: |
-  /go_live_tasks.md
 
 nav:
   - "Home": "index.md"

@@ -6,7 +6,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from safari_writer.file_types import StorageMode, resolve_file_profile
+from safari_core.file_types import StorageMode, resolve_file_profile
 from safari_writer.format_codec import (
     decode_sfw,
     encode_sfw,
@@ -19,7 +19,7 @@ from safari_writer.format_codec import (
 from safari_writer.state import AppState
 
 if TYPE_CHECKING:
-    from safari_writer.mail_merge_db import MailMergeDB
+    from safari_core.mail_merge_db import MailMergeDB
 
 DEMO_DOCUMENT_RESOURCE = "demo_document.sfw"
 DEMO_MAILMERGE_RESOURCE = "demo_mailmerge.json"
@@ -91,7 +91,7 @@ def load_demo_mail_merge_db(encoding: str = "utf-8") -> MailMergeDB:
     """Load the bundled demo mail merge database."""
     import json
 
-    from safari_writer.mail_merge_db import MailMergeDB
+    from safari_core.mail_merge_db import MailMergeDB
 
     text = (
         files("safari_writer")

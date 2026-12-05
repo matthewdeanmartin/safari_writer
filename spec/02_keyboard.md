@@ -37,13 +37,13 @@ This mapping replaces the proprietary Atari keys (`[Option]`, `[Select]`, `[Star
 | **Shift + Delete** | Deletes text from the cursor to the end of the current screen line. |
 | <br>`[Shift] [Insert]`
 
-| **Ctrl + Z** | Restores the last deleted line (Undelete) at the cursor position. |
+| **Ctrl + Z** | Undo (grouped: typing is undone a word at a time). Replaces AtariWriter's single-line Undelete. **Ctrl + Y** redoes. |
 | <br>`[Control] [Caps]`
 
 | **Shift + F3** | Toggles the character under the cursor between upper- and lowercase. |
 | <br>`[Control] [P]`
 
-| **Ctrl + M** | Marks the beginning of a paragraph for automatic indentation without a carriage return. ⚠️ On many terminals, `Ctrl+M` and `Enter` produce the same keycode. If this shortcut is unreachable, use the inline formatting menu. |
+| **Alt + P** | Marks the beginning of a paragraph for automatic indentation without a carriage return. (Was `Ctrl+M`, which terminals send as Enter; moved 2026-12-05.) |
 
 ### Block Operations (Cut, Copy, Paste)
 

@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
+from safari_shell.app import SafariWriterApp
 from safari_slides.screens import SafariSlidesMainScreen
-from safari_writer.app import SafariWriterApp
 from safari_writer.state import AppState
 
 

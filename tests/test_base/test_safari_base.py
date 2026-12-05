@@ -268,7 +268,7 @@ def test_command_abbreviations_and_reports_work():
 
 def test_bridge_mail_merge_to_session_roundtrip():
     from safari_base.bridge import mail_merge_to_session, session_to_mail_merge
-    from safari_writer.mail_merge_db import FieldDef, MailMergeDB
+    from safari_core.mail_merge_db import FieldDef, MailMergeDB
 
     db = MailMergeDB(
         fields=[FieldDef("Last Name", 20), FieldDef("First Name", 20)],
@@ -292,7 +292,7 @@ def test_bridge_mail_merge_to_session_roundtrip():
 
 def test_bridge_session_to_mail_merge_without_original():
     from safari_base.bridge import mail_merge_to_session, session_to_mail_merge
-    from safari_writer.mail_merge_db import FieldDef, MailMergeDB
+    from safari_core.mail_merge_db import FieldDef, MailMergeDB
 
     db = MailMergeDB(
         fields=[FieldDef("Last Name", 20), FieldDef("First Name", 20)],
@@ -307,7 +307,7 @@ def test_bridge_session_to_mail_merge_without_original():
 
 def test_bridge_append_in_session_reflects_in_roundtrip():
     from safari_base.bridge import mail_merge_to_session, session_to_mail_merge
-    from safari_writer.mail_merge_db import FieldDef, MailMergeDB
+    from safari_core.mail_merge_db import FieldDef, MailMergeDB
 
     db = MailMergeDB(
         fields=[FieldDef("Last Name", 20), FieldDef("First Name", 20)],

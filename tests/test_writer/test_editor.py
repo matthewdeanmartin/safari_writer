@@ -6,41 +6,22 @@ the Widget.__init__ so Textual's app context isn't required.
 
 from unittest.mock import MagicMock, patch
 
-from safari_writer.file_types import resolve_file_profile
-from safari_writer.program_runner import ProgramExecutionResult
+from safari_core.file_types import resolve_file_profile
+from safari_core.program_runner import ProgramExecutionResult
+from safari_core.screens.output_screen import OutputScreen
 from safari_writer.screens.editor import (
     CTRL_BOLD,
     CTRL_CENTER,
-    EditorArea,
     EditorScreen,
 )
-from safari_writer.screens.output_screen import OutputScreen
 from safari_writer.state import AppState
+from tests.test_writer.editor_helpers import make_editor
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
 
-def make_editor(text: str = "") -> EditorArea:
-    """Return an EditorArea with a fresh state, bypassing Textual Widget init."""
-    state = AppState()
-    state.buffer = text.split("\n") if text else [""]
-    state.cursor_row = 0
-    state.cursor_col = 0
-
-    with patch("textual.widget.Widget.__init__", return_value=None):
-        ed = EditorArea.__new__(EditorArea)
-        ed.state = state
-        ed.tab_stops = set(range(5, 81, 5))
-        ed._search_active = False
-        ed._replace_active = False
-        ed._heading_active = False
-        ed._chain_active = False
-        ed._title_active = False
-        ed._input_buffer = ""
-        ed._last_undo_action = ""
-    return ed
 
 
 # ---------------------------------------------------------------------------
@@ -51,89 +32,38 @@ def make_editor(text: str = "") -> EditorArea:
 class TestTypeChar:
     def test_basic_insert(self):
         ed = make_editor("")
-        ed._type_char("a")
+        ed.doc.type_char("a")
         assert ed.state.buffer[0] == "a"
         assert ed.state.cursor_col == 1
 
     def test_insert_mode_inserts(self):
         ed = make_editor("bc")
         ed.state.insert_mode = True
-        ed._type_char("a")
+        ed.doc.type_char("a")
         assert ed.state.buffer[0] == "abc"
 
     def test_typeover_mode_replaces(self):
         ed = make_editor("bc")
         ed.state.insert_mode = False
-        ed._type_char("a")
+        ed.doc.type_char("a")
         assert ed.state.buffer[0] == "ac"
 
     def test_caps_mode(self):
         ed = make_editor("")
         ed.state.caps_mode = True
-        ed._type_char("a")
+        ed.doc.type_char("a")
         assert ed.state.buffer[0] == "A"
 
     def test_marks_modified(self):
         ed = make_editor("")
         ed.state.modified = False
-        ed._type_char("x")
+        ed.doc.type_char("x")
         assert ed.state.modified
 
 
 # ---------------------------------------------------------------------------
 # Word wrap
 # ---------------------------------------------------------------------------
-
-
-class TestWordWrap:
-    def _editor_with_margin(self, text: str, margin: int) -> EditorArea:
-        ed = make_editor(text)
-        ed.state.fmt.right_margin = margin
-        return ed
-
-    def test_no_wrap_under_margin(self):
-        ed = self._editor_with_margin("hello", 10)
-        ed._apply_word_wrap(0)
-        assert ed.state.buffer == ["hello"]
-
-    def test_wrap_at_space(self):
-        ed = self._editor_with_margin("hello world", 8)
-        ed.state.cursor_col = 11
-        ed._apply_word_wrap(0)
-        assert ed.state.buffer[0] == "hello"
-        assert ed.state.buffer[1] == "world"
-
-    def test_wrap_cursor_moves_to_next_line(self):
-        """Cursor in the wrapped portion must land on the next line."""
-        ed = self._editor_with_margin("hello world", 8)
-        # Cursor is at end of "world" (col 11)
-        ed.state.cursor_col = 11
-        ed._apply_word_wrap(0)
-        assert ed.state.cursor_row == 1
-        assert ed.state.cursor_col == 5  # len("world")
-
-    def test_wrap_cursor_stays_on_current_line(self):
-        """Cursor before the wrap point should not move to next line."""
-        ed = self._editor_with_margin("hello world", 8)
-        ed.state.cursor_col = 3  # inside "hello"
-        ed._apply_word_wrap(0)
-        assert ed.state.cursor_row == 0
-        assert ed.state.cursor_col == 3
-
-    def test_wrap_prepends_to_existing_next_line(self):
-        ed = self._editor_with_margin("", 8)
-        ed.state.buffer = ["hello world", "next"]
-        ed.state.cursor_col = 11
-        ed._apply_word_wrap(0)
-        assert ed.state.buffer[1].startswith("world")
-
-    def test_hard_wrap_no_space(self):
-        """When no space found, wrap at the margin itself."""
-        ed = self._editor_with_margin("abcdefghij", 5)
-        ed.state.cursor_col = 10
-        ed._apply_word_wrap(0)
-        assert ed.state.buffer[0] == "abcde"
-        assert ed.state.buffer[1] == "fghij"
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +75,7 @@ class TestInsertNewline:
     def test_splits_line(self):
         ed = make_editor("hello world")
         ed.state.cursor_col = 5
-        ed._insert_newline()
+        ed.doc.insert_newline()
         assert ed.state.buffer == ["hello", " world"]
         assert ed.state.cursor_row == 1
         assert ed.state.cursor_col == 0
@@ -153,13 +83,13 @@ class TestInsertNewline:
     def test_enter_at_start(self):
         ed = make_editor("hello")
         ed.state.cursor_col = 0
-        ed._insert_newline()
+        ed.doc.insert_newline()
         assert ed.state.buffer == ["", "hello"]
 
     def test_enter_at_end(self):
         ed = make_editor("hello")
         ed.state.cursor_col = 5
-        ed._insert_newline()
+        ed.doc.insert_newline()
         assert ed.state.buffer == ["hello", ""]
 
 
@@ -172,7 +102,7 @@ class TestBackspace:
     def test_delete_char_before_cursor(self):
         ed = make_editor("ab")
         ed.state.cursor_col = 2
-        ed._backspace()
+        ed.doc.backspace()
         assert ed.state.buffer[0] == "a"
         assert ed.state.cursor_col == 1
 
@@ -180,7 +110,7 @@ class TestBackspace:
         ed = make_editor("hello\nworld")
         ed.state.cursor_row = 1
         ed.state.cursor_col = 0
-        ed._backspace()
+        ed.doc.backspace()
         assert ed.state.buffer == ["helloworld"]
         assert ed.state.cursor_row == 0
         assert ed.state.cursor_col == 5
@@ -189,7 +119,7 @@ class TestBackspace:
         ed = make_editor("hi")
         ed.state.cursor_row = 0
         ed.state.cursor_col = 0
-        ed._backspace()
+        ed.doc.backspace()
         assert ed.state.buffer == ["hi"]
 
 
@@ -202,19 +132,19 @@ class TestDeleteChar:
     def test_delete_at_cursor(self):
         ed = make_editor("abc")
         ed.state.cursor_col = 1
-        ed._delete_char()
+        ed.doc.delete_char()
         assert ed.state.buffer[0] == "ac"
 
     def test_merge_next_line_at_eol(self):
         ed = make_editor("hello\nworld")
         ed.state.cursor_col = 5
-        ed._delete_char()
+        ed.doc.delete_char()
         assert ed.state.buffer == ["helloworld"]
 
     def test_noop_at_doc_end(self):
         ed = make_editor("hi")
         ed.state.cursor_col = 2
-        ed._delete_char()
+        ed.doc.delete_char()
         assert ed.state.buffer == ["hi"]
 
 
@@ -227,19 +157,19 @@ class TestClipboard:
     def test_cut_removes_line(self):
         ed = make_editor("line1\nline2")
         ed.state.cursor_row = 0
-        ed._cut()
+        ed.doc.cut()
         assert ed.state.buffer == ["line2"]
         assert ed.state.clipboard == "line1"
 
     def test_cut_single_line_clears(self):
         ed = make_editor("only")
-        ed._cut()
+        ed.doc.cut()
         assert ed.state.buffer == [""]
 
     def test_copy_does_not_modify(self):
         ed = make_editor("hello\nworld")
         ed.state.cursor_row = 0
-        ed._copy()
+        ed.doc.copy()
         assert ed.state.clipboard == "hello"
         assert ed.state.buffer == ["hello", "world"]
 
@@ -248,7 +178,7 @@ class TestClipboard:
         ed.state.clipboard = "middle"
         ed.state.cursor_row = 0
         ed.state.cursor_col = 5  # end of "hello"
-        ed._paste()
+        ed.doc.paste()
         assert ed.state.buffer[0] == "hellomiddle"
         assert ed.state.cursor_col == 5 + len("middle")
 
@@ -262,7 +192,7 @@ class TestDeleteToEol:
     def test_deletes_rest_of_line(self):
         ed = make_editor("hello world")
         ed.state.cursor_col = 5
-        ed._delete_to_eol()
+        ed.doc.delete_to_eol()
         assert ed.state.buffer[0] == "hello"
         assert ed.state.last_deleted_line == " world"
 
@@ -270,7 +200,7 @@ class TestDeleteToEol:
         ed = make_editor("hello")
         ed.state.cursor_col = 5
         ed.state.last_deleted_line = " world"
-        ed._undelete()
+        ed.doc.undelete()
         assert ed.state.buffer[0] == "hello world"
 
 
@@ -327,7 +257,7 @@ class TestWordCount:
 class TestAlphabetize:
     def test_sorts_lines(self):
         ed = make_editor("banana\napple\ncherry")
-        ed._alphabetize()
+        ed.doc.alphabetize()
         assert ed.state.buffer == ["apple", "banana", "cherry"]
         assert ed.state.cursor_row == 0
         assert ed.state.cursor_col == 0
@@ -342,19 +272,19 @@ class TestCaseToggle:
     def test_lower_to_upper(self):
         ed = make_editor("hello")
         ed.state.cursor_col = 0
-        ed._toggle_case_at_cursor()
+        ed.doc.toggle_case_at_cursor()
         assert ed.state.buffer[0][0] == "H"
 
     def test_upper_to_lower(self):
         ed = make_editor("Hello")
         ed.state.cursor_col = 0
-        ed._toggle_case_at_cursor()
+        ed.doc.toggle_case_at_cursor()
         assert ed.state.buffer[0][0] == "h"
 
     def test_noop_at_eol(self):
         ed = make_editor("hi")
         ed.state.cursor_col = 2
-        ed._toggle_case_at_cursor()
+        ed.doc.toggle_case_at_cursor()
         assert ed.state.buffer[0] == "hi"
 
 
@@ -364,8 +294,12 @@ class TestCaseToggle:
 
 
 class TestEditorFooter:
-    def test_status_bar_shows_full_editor_status(self):
-        state = AppState(filename="draft.sfw", insert_mode=False, caps_mode=True)
+    def test_status_bar_shows_full_editor_status(self, monkeypatch):
+        import safari_writer.screens.editor as editor_screen
+
+        # Caps Lock state comes from the OS, not from a key event.
+        monkeypatch.setattr(editor_screen, "caps_lock_on", lambda: True)
+        state = AppState(filename="draft.sfw", insert_mode=False)
         screen = EditorScreen(state)
         text = screen._status_text()
 
@@ -374,7 +308,10 @@ class TestEditorFooter:
         assert "[Uppercase]" in text
         assert "[SFW]" in text
 
-    def test_status_bar_defaults_to_sfw_and_insert_mode(self):
+    def test_status_bar_defaults_to_sfw_and_insert_mode(self, monkeypatch):
+        import safari_writer.screens.editor as editor_screen
+
+        monkeypatch.setattr(editor_screen, "caps_lock_on", lambda: False)
         screen = EditorScreen(AppState())
         text = screen._status_text()
 
@@ -417,7 +354,7 @@ class TestProgramExecution:
         fake_app = MagicMock()
         fake_app.push_screen.side_effect = pushed.append
         monkeypatch.setattr(
-            "safari_writer.screens.editor.run_program_source",
+            "safari_writer.editor.view.run_program_source",
             lambda source, *, profile, filename, working_path, stdin_text: (
                 ProgramExecutionResult(
                     title="SAFARI BASIC OUTPUT",

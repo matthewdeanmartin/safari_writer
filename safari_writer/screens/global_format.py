@@ -8,7 +8,7 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Static
 
-import safari_writer.locale_info as _locale_info
+import safari_core.locale_info as _locale_info
 from safari_writer.state import AppState, GlobalFormat
 
 
@@ -324,7 +324,7 @@ class GlobalFormatScreen(Screen):
             self._lang_row.refresh_lang(
                 self._state.doc_language if self._state else "", editing=True
             )
-        from safari_writer.locale_info import LOCALE, available_languages
+        from safari_core.locale_info import LOCALE, available_languages
 
         langs = available_languages()
         hint = (

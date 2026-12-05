@@ -1,6 +1,6 @@
 """Tests for Phase 6: inline formatting markers, rendering, and document structure."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from safari_writer.screens.editor import (
     CTRL_BOLD,
@@ -19,31 +19,7 @@ from safari_writer.screens.editor import (
     TOGGLE_MARKERS,
     EditorArea,
 )
-from safari_writer.state import AppState
-
-
-def make_editor(text: str = "") -> EditorArea:
-    state = AppState()
-    state.buffer = text.split("\n") if text else [""]
-    state.cursor_row = 0
-    state.cursor_col = 0
-
-    with patch("textual.widget.Widget.__init__", return_value=None):
-        ed = EditorArea.__new__(EditorArea)
-        ed.state = state
-        ed.tab_stops = set(range(5, 81, 5))
-        ed._search_active = False
-        ed._replace_active = False
-        ed._heading_active = False
-        ed._chain_active = False
-        ed._input_buffer = ""
-        ed._last_undo_action = ""
-
-    mock_screen = MagicMock()
-    type(ed).screen = property(lambda self: mock_screen)
-    ed._mock_screen = mock_screen
-    return ed
-
+from tests.test_writer.editor_helpers import make_editor, rendered_rows
 
 # ---------------------------------------------------------------------------
 # Toggle markers set
@@ -312,13 +288,24 @@ class TestFormatMarkup:
 
 class TestRenderFormatState:
     def _render(self, ed: EditorArea) -> str:
-        """Call render() without needing Textual context."""
-        return ed.render()
+        """Every drawn row, joined with newlines (no running app needed)."""
+        return "\n".join(rendered_rows(ed))
 
-    def test_render_returns_string(self):
+    def test_render_line_draws_text_with_cursor_style(self):
         ed = make_editor("hello")
-        result = self._render(ed)
-        assert isinstance(result, str)
+        strip = ed.render_line(0)
+        assert strip.text == "hello"
+        first = next(iter(strip))
+        assert first.text == "h"
+        assert first.style is not None and first.style.reverse
+
+    def test_bold_text_is_drawn_bold(self):
+        ed = make_editor("x" + CTRL_BOLD + "bold")
+        segments = list(ed.render_line(0))
+        bold_text = "".join(
+            seg.text for seg in segments if seg.style is not None and seg.style.bold
+        )
+        assert bold_text == "bold"
 
     def test_bold_marker_in_output(self):
         ed = make_editor(CTRL_BOLD + "bold text" + CTRL_BOLD)

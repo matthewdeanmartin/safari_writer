@@ -836,3 +836,181 @@ Safari DOS is successful when:
 ## 25. Final Product Statement
 
 Safari DOS should feel like the file manager that Atari DOS would have become if it had grown up around modern document workflows, cross-platform Python tooling, and an uncompromising belief that users should never lose work because a utility got clever.
+
+---
+
+## As-built notes (implementation drift)
+
+_Merged from `09_safari_dos_v2.md` on 2026-12-05._
+
+
+This document records Safari DOS behavior that exists in the implementation but is not fully captured by `spec/09_safari_dos.md`, or has evolved into a different but intentional shape.
+
+### Garbage is implemented as OS-trash passthrough
+
+The spec allows operating-system trash integration where possible. The current implementation leans fully into that path:
+
+- send items to OS trash / recycle bin
+- show an explanatory in-app Garbage screen
+- leave browsing/restoration to the system file manager
+
+This is a meaningful product-shape decision and should be documented explicitly rather than implied.
+
+Implementation references:
+
+- `safari_dos/services.py`
+- `safari_dos/screens.py`
+
+### Favorites and recents are shared workflow features
+
+The implementation includes:
+
+- favorites
+- recent locations
+- recent documents shared with Writer
+
+This goes beyond the base DOS spec's simpler location model and reflects a stronger writer-project workflow.
+
+Implementation references:
+
+- `safari_dos/services.py`
+- `safari_dos/screens.py`
+- `safari_dos/state.py`
+
+### Multi-select, filter, sort, protect, and preview state are first-class state
+
+The implementation has an explicit state model for:
+
+- multi-select
+- current filter text
+- sort field and direction
+- preview visibility / fullscreen state
+
+That stateful browser model is more concrete than the prose spec and should be reflected in future revisions.
+
+Implementation references:
+
+- `safari_dos/state.py`
+- `safari_dos/screens.py`
+
+---
+
+## Open items
+
+_Merged from `09_safari_dos_TODO.md` on 2026-12-05._
+
+
+These items are described in `spec/09_safari_dos.md` but are still missing or only partially implemented.
+
+### 1. In-app garbage browsing and restore
+
+Spec intent:
+
+- browse garbage-managed items when applicable
+- restore to original location
+- restore to alternate location if needed
+
+Current implementation:
+
+- deletion goes to OS trash via `send2trash`
+- `list_garbage()` always returns an empty list
+- `restore_from_garbage()` is not supported
+- the Garbage screen tells the user to use the system file manager to restore items
+
+Implementation references:
+
+- `safari_dos/services.py`
+- `safari_dos/screens.py`
+
+### 2. Conflict-resolution choices for copy/move are not implemented
+
+Spec intent:
+
+- offer explicit conflict handling such as skip, rename, or replace-with-confirmation
+
+Current implementation:
+
+- copy and move raise `FileExistsError` when a destination already exists
+- there is no in-app conflict-resolution workflow for bulk operations
+
+Implementation references:
+
+- `safari_dos/services.py`
+- `safari_dos/screens.py`
+
+### 3. Progress and end-report screens are still missing
+
+Spec intent:
+
+- longer operations should show progress
+- state-changing operations should end with plain-language summaries
+
+Current implementation:
+
+- operations run directly and report via short status messages
+- there is no dedicated progress screen or completion-report workflow
+
+Implementation references:
+
+- `safari_dos/screens.py`
+- `safari_dos/services.py`
+
+### 4. Search is still a local filter, not the fuller DOS search model
+
+Spec intent:
+
+- support a search workflow that can show result lists and optionally search beyond the current visible list
+
+Current implementation:
+
+- `/` opens a name filter for the current directory listing
+- there is no separate recursive results workflow
+
+Implementation references:
+
+- `safari_dos/screens.py`
+- `safari_dos/state.py`
+
+### Remaining checklist items (from the retired `spec/TODO.md`, Phase 14)
+
+- [ ] Define the Safari DOS \<-> Safari Writer handoff contract:
+
+**Safari DOS app architecture**
+
+  - [ ] pending operation / confirmation context
+  - [ ] configured favorites
+- [ ] Add conflict-resolution, preview, and progress/result models for state-changing operations
+
+**Safari DOS screens and flows**
+
+  - [ ] prompt line
+- [ ] Add conflict-resolution screen
+- [ ] Add progress screen for long-running operations
+
+**File listing, navigation, and selection**
+
+- [ ] Support type-to-jump in listings
+- [ ] Support acting on one item, all visible items, filtered results, and pattern matches
+- [ ] Support filtering by name pattern and file type/extension
+
+**Core file operations**
+
+- [ ] Search by name in current folder and recursively from current folder
+
+**Safety and cross-platform behavior**
+
+- [ ] Never guess silently on name conflicts; support skip, rename, replace, and apply-to-rest flows where appropriate
+- [ ] Report partial failures and interrupted operations in plain language
+- [ ] Make Windows/macOS/Linux behavior consistent enough to learn once, with help text for unavoidable differences
+
+**Writer-focused workflow support**
+
+- [ ] Default filters/favorites for writer-friendly document locations and file types
+- [ ] Create new document from Safari DOS
+- [ ] Optionally create dated backup copy before opening
+
+**Testing and documentation**
+
+- [ ] Add Textual interaction tests for Safari DOS navigation and operation flows
+- [ ] Add cross-platform path/device tests where behavior differs by OS
+- [ ] Update README / CLI docs once Safari DOS has a public entry point

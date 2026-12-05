@@ -32,7 +32,7 @@ from safari_fed.state import (
     build_demo_state,
     render_post_for_writer,
 )
-from safari_writer.app import SafariWriterApp
+from safari_shell.app import SafariWriterApp
 
 
 def test_public_exports_are_explicit():
@@ -231,7 +231,7 @@ def test_main_launches_writer_when_app_requests_handoff(monkeypatch, tmp_path):
     document.write_text("Hello", encoding="utf-8")
     launched: list[list[str]] = []
     safari_fed_main_module = importlib.import_module("safari_fed.main")
-    safari_writer_main_module = importlib.import_module("safari_writer.main")
+    safari_writer_main_module = importlib.import_module("safari_shell.cli")
 
     class FakeApp:
         def __init__(
@@ -975,7 +975,7 @@ def test_writer_finish_fed_compose_returns_to_fed(monkeypatch):
 
 def test_print_menu_includes_mastodon_option():
     """The Print/Export dialog includes a Mastodon posting option."""
-    from safari_writer.file_types import HighlightProfile
+    from safari_core.file_types import HighlightProfile
     from safari_writer.screens.print_screen import PrintScreen
 
     screen = PrintScreen(HighlightProfile.SAFARI_WRITER)

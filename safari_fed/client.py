@@ -266,7 +266,7 @@ class SafariFedClient:
         return f"@{acct}" if not acct.startswith("@") else acct
 
     def _format_posted_at(self, value: object) -> str:
-        from safari_writer.locale_info import format_datetime
+        from safari_core.locale_info import format_datetime
 
         parsed = self._parse_datetime(value)
         if parsed is None:

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, PropertyMock, patch
 
 from textual.widgets import Static
 
-from safari_writer.app import SafariWriterApp
+from safari_shell.app import SafariWriterApp
 from safari_writer.screens.mail_merge import (
     DEFAULT_FIELDS,
     MAX_FIELD_NAME_LEN,

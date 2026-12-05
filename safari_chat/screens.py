@@ -35,7 +35,7 @@ __all__ = [
 
 
 def _(s: str) -> str:
-    from safari_writer.locale_info import get_translation
+    from safari_core.locale_info import get_translation
 
     return get_translation().gettext(s)
 

@@ -164,7 +164,7 @@ class TestExportPostscript:
         assert "rlineto" in ps  # underline drawing uses rlineto
 
     def test_mail_merge_integration(self) -> None:
-        from safari_writer.mail_merge_db import FieldDef, MailMergeDB
+        from safari_core.mail_merge_db import FieldDef, MailMergeDB
 
         db = MailMergeDB(
             fields=[FieldDef("Name", 20)],

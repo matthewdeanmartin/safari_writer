@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from safari_chat.app import SafariChatApp
-from safari_writer.cli_version import version_string
+from safari_core.cli_version import version_string
 
 __all__ = ["build_parser", "main", "parse_args"]
 

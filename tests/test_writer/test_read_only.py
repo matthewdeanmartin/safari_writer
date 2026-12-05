@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from safari_writer.app import SafariWriterApp
+from safari_shell.app import SafariWriterApp
 from safari_writer.screens.editor import EditorArea
 from safari_writer.state import AppState
 from tests.test_writer.test_editor import make_editor

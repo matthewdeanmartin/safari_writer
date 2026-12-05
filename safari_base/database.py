@@ -6,7 +6,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from safari_writer.mail_merge_db import DEFAULT_FIELDS
+from safari_core.mail_merge_db import DEFAULT_FIELDS
 
 __all__ = [
     "DEFAULT_ADDRESS_SCHEMA",

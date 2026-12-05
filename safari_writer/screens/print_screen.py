@@ -2,33 +2,27 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
+from rich.markup import escape
+from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Container
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Static
 
-import safari_writer.locale_info as _locale_info
-from safari_writer.file_types import HighlightProfile
-from safari_writer.heading_numbering import next_heading_number
-from safari_writer.mail_merge_db import MailMergeDB
-from safari_writer.screens.editor import (
-    CTRL_BOLD,
-    CTRL_CENTER,
-    CTRL_CHAIN,
-    CTRL_EJECT,
-    CTRL_ELONGATE,
-    CTRL_FOOTER,
-    CTRL_FORM,
-    CTRL_HEADER,
-    CTRL_HEADING,
+import safari_core.locale_info as _locale_info
+from safari_core.file_types import HighlightProfile
+from safari_core.mail_merge_db import MailMergeDB
+from safari_writer.editor.codes import (
     CTRL_MERGE,
-    CTRL_PARA,
-    CTRL_RIGHT,
-    CTRL_SUB,
-    CTRL_SUPER,
-    CTRL_UNDERLINE,
-    TOGGLE_MARKERS,
+)
+from safari_writer.preview_render import (
+    is_page_rule,
+    render_document,
+    render_inline,
+    strip_inline,
 )
 from safari_writer.state import AppState, GlobalFormat
 
@@ -193,7 +187,7 @@ class PrintPreviewScreen(Screen):
     def __init__(self, state: AppState) -> None:
         super().__init__()
         self.state = state
-        self._rendered_lines: list[str] = []
+        self._rendered_lines: list[Text] = []
         self._scroll_offset = 0
         self._total_pages = 1
 
@@ -206,7 +200,7 @@ class PrintPreviewScreen(Screen):
         )
 
     def on_mount(self) -> None:
-        self._rendered_lines = _render_with_mail_merge(
+        self._rendered_lines = render_preview_lines(
             self.state.buffer,
             self.state.fmt,
             self.state.mail_merge_db,
@@ -220,8 +214,7 @@ class PrintPreviewScreen(Screen):
         visible = self._rendered_lines[
             self._scroll_offset : self._scroll_offset + height
         ]
-        body_text = "\n".join(visible)
-        self.query_one("#preview-body", Static).update(body_text)
+        self.query_one("#preview-body", Static).update(Text("\n").join(visible))
 
         page = _page_at_line(self._rendered_lines, self._scroll_offset)
         self.query_one("#preview-header", Static).update(
@@ -336,11 +329,12 @@ class TootPreviewScreen(ModalScreen[bool]):
         )
         doc_part = f"  Doc: {self._doc_name}" if self._doc_name else ""
         yield Static(
-            f" POSTING AS: {self._account_label}{doc_part}  |  {count_label}",
+            f" POSTING AS: {escape(self._account_label)}{escape(doc_part)}"
+            f"  |  {count_label}",
             id="toot-header",
         )
         yield Container(
-            Static(self._text, id="toot-text"),
+            Static(self._text, id="toot-text", markup=False),
             id="toot-top",
         )
         yield Container(
@@ -386,7 +380,7 @@ class TootPreviewScreen(ModalScreen[bool]):
 
         lines_out = ["[bold]Possible spelling errors:[/bold]", ""]
         for word in unique:
-            lines_out.append(f"  [red]{word}[/red]")
+            lines_out.append(f"  [red]{escape(word)}[/red]")
         spell_widget.update("\n".join(lines_out))
 
     def on_key(self, event: events.Key) -> None:
@@ -401,298 +395,52 @@ class TootPreviewScreen(ModalScreen[bool]):
 # Document rendering engine
 # -----------------------------------------------------------------------
 
-_PAGE_BREAK_MARKER = "__PAGE_BREAK__"
+# The engine lives in safari_writer.preview_render and builds rich Text
+# lines. The string functions below are kept for the CLI ("export ansi") and
+# older callers: they return Rich markup.
+
+
+def render_preview_lines(
+    buffer: list[str],
+    fmt: GlobalFormat,
+    db: MailMergeDB | None,
+    highlight_profile: HighlightProfile = HighlightProfile.SAFARI_WRITER,
+) -> list[Text]:
+    """Preview lines as styled Text, with mail merge applied when applicable.
+
+    If the buffer has merge markers and a database with records is loaded,
+    renders one copy per record, separated by a record rule.
+    """
+    if highlight_profile == HighlightProfile.MARKDOWN:
+        return _render_markdown_text(buffer, fmt)
+    if not _buffer_has_merge_markers(buffer) or db is None or not db.records:
+        return render_document(buffer, fmt)
+    all_lines: list[Text] = []
+    for rec_idx, record in enumerate(db.records):
+        if rec_idx > 0:
+            rule_width = max(fmt.right_margin, 40)
+            all_lines.append(
+                Text(f"{'═' * rule_width}  Record {rec_idx + 1}", style="bold cyan")
+            )
+        all_lines.extend(render_document(_apply_record(buffer, record), fmt))
+    return all_lines
 
 
 def _render_document(buffer: list[str], fmt: GlobalFormat) -> list[str]:
-    """Render the document buffer into a list of Rich-markup lines for ANSI preview.
-
-    Applies global format settings: margins, spacing, pagination, headers,
-    footers, page numbering, justification.  Inline formatting is rendered
-    with Rich markup tags.
-    """
-    left = fmt.left_margin
-    right = fmt.right_margin
-    width = max(right - left, 10)
-    spacing_lines = max(1, fmt.line_spacing // 2)  # half-lines → screen lines
-    para_extra = max(0, fmt.para_spacing // 2 - spacing_lines)
-    indent = fmt.para_indent
-    justify = fmt.justification == 1
-
-    # First pass: extract headers, footers, and content lines
-    header_text = ""
-    footer_text = ""
-    content_lines: list[str] = []
-    heading_counters: list[int] = []
-
-    for raw_line in buffer:
-        if not raw_line:
-            content_lines.append("")
-            continue
-        first = raw_line[0] if raw_line else ""
-        if first == CTRL_HEADER:
-            header_text = raw_line[1:]
-            continue
-        if first == CTRL_FOOTER:
-            footer_text = raw_line[1:]
-            continue
-        if first == CTRL_CHAIN:
-            # Chain file — show a note
-            content_lines.append(f"[dim]>>> Chain: {raw_line[1:]}[/dim]")
-            continue
-        content_lines.append(raw_line)
-
-    # Second pass: render content lines with formatting
-    rendered: list[str] = []
-    fmt_state = {m: False for m in TOGGLE_MARKERS}
-
-    for raw_line in content_lines:
-        # Page eject
-        if raw_line and raw_line[0] == CTRL_EJECT:
-            rendered.append(_PAGE_BREAK_MARKER)
-            continue
-
-        # Section heading
-        if raw_line and raw_line[0] == CTRL_HEADING:
-            level = raw_line[1] if len(raw_line) > 1 and raw_line[1].isdigit() else "1"
-            number = next_heading_number(heading_counters, int(level))
-            text = raw_line[2:] if len(raw_line) > 2 else ""
-            clean = _strip_inline(text)
-            heading = f"[bold]{number} {clean}[/bold]"
-            rendered.append(_pad_left(heading, left))
-            for _ in range(spacing_lines):
-                rendered.append("")
-            continue
-
-        # Detect paragraph mark at start
-        is_para = raw_line.startswith(CTRL_PARA)
-        line_content = raw_line[1:] if is_para else raw_line
-
-        # Detect alignment
-        alignment = "left"
-        if line_content.startswith(CTRL_CENTER):
-            alignment = "center"
-            line_content = line_content[1:]
-        elif line_content.startswith(CTRL_RIGHT):
-            alignment = "right"
-            line_content = line_content[1:]
-
-        # Render inline formatting
-        styled, fmt_state = _render_inline(line_content, fmt_state)
-
-        # Handle form blanks display
-        # (already converted in _render_inline)
-
-        # Apply indentation for paragraph marks
-        if is_para:
-            styled = " " * indent + styled
-
-        # Apply alignment and width
-        clean_len = _visible_length(styled)
-        if alignment == "center":
-            pad = max(0, (width - clean_len) // 2)
-            styled = " " * pad + styled
-        elif alignment == "right":
-            pad = max(0, width - clean_len)
-            styled = " " * pad + styled
-        elif justify and clean_len < width:
-            styled = _justify_line(styled, width)
-
-        # Left margin
-        styled = _pad_left(styled, left)
-
-        # Empty line
-        if raw_line == "":
-            rendered.append("")
-            for _ in range(para_extra):
-                rendered.append("")
-            continue
-
-        rendered.append(styled)
-        # Line spacing (extra blank lines between content lines)
-        for _ in range(spacing_lines - 1):
-            rendered.append("")
-
-    # Paginate
-    return _paginate(rendered, fmt, header_text, footer_text)
+    """Preview lines as Rich markup strings (see ``render_document``)."""
+    return [line.markup for line in render_document(buffer, fmt)]
 
 
 def _render_inline(
     text: str, fmt_state: dict[str, bool]
 ) -> tuple[str, dict[str, bool]]:
-    """Convert a line with control chars into Rich-markup text."""
-    out: list[str] = []
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        if ch in TOGGLE_MARKERS:
-            fmt_state[ch] = not fmt_state[ch]
-            i += 1
-            continue  # markers are invisible in print
-        if ch == CTRL_MERGE:
-            # Consume following digits for the field number
-            i += 1
-            digits: list[str] = []
-            while i < len(text) and text[i].isdigit():
-                digits.append(text[i])
-                i += 1
-            field_num = "".join(digits) if digits else "?"
-            out.append(f"[cyan]<<@{field_num}>>[/cyan]")
-            continue
-        if ch == CTRL_FORM:
-            out.append("[dim][________][/dim]")
-            i += 1
-            continue
-        if ch == CTRL_PARA:
-            i += 1
-            continue  # consumed at line level
-        # Any remaining non-printable control char — skip
-        if ord(ch) < 0x20 and ch not in ("\t",):
-            i += 1
-            continue
-        # Escape Rich markup
-        if ch == "[":
-            ch = "\\["
-        # Apply current formatting
-        markup = _inline_markup(fmt_state)
-        if markup:
-            out.append(f"[{markup}]{ch}[/{markup}]")
-        else:
-            out.append(ch)
-        i += 1
-    return "".join(out), fmt_state
-
-
-def _inline_markup(fmt: dict[str, bool]) -> str:
-    """Build a Rich markup tag from the current toggle state."""
-    parts: list[str] = []
-    if fmt.get(CTRL_BOLD):
-        parts.append("bold")
-    if fmt.get(CTRL_UNDERLINE):
-        parts.append("underline")
-    if fmt.get(CTRL_ELONGATE):
-        parts.append("dim")
-    if fmt.get(CTRL_SUPER) or fmt.get(CTRL_SUB):
-        parts.append("bright_white")
-    return " ".join(parts)
+    """One line's inline formatting as Rich markup (see ``render_inline``)."""
+    styled, fmt_state = render_inline(text, fmt_state)
+    return styled.markup, fmt_state
 
 
 def _strip_inline(text: str) -> str:
-    """Remove all control characters from text, returning plain content."""
-    return "".join(ch for ch in text if ord(ch) >= 0x20 or ch == "\t")
-
-
-def _visible_length(styled: str) -> int:
-    """Estimate the visible length of a Rich-markup string.
-
-    Strips ``[tag]`` sequences and backslash escapes to count only
-    visible characters.  Not 100% precise but good enough for alignment.
-    """
-    import re
-
-    clean = re.sub(r"\[/?[^\]]*\]", "", styled)
-    clean = clean.replace("\\[", "[")
-    return len(clean)
-
-
-def _pad_left(text: str, spaces: int) -> str:
-    return " " * spaces + text
-
-
-def _justify_line(styled: str, width: int) -> str:
-    """Very basic justification — just return as-is for now."""
-    # Full justification would require splitting by words and adding spaces.
-    # This is a placeholder; the line is already left-aligned.
-    return styled
-
-
-def _paginate(
-    lines: list[str],
-    fmt: GlobalFormat,
-    header_text: str,
-    footer_text: str,
-) -> list[str]:
-    """Split rendered lines into pages with headers, footers, and page numbers."""
-    # Page body height in screen lines
-    page_lines = max(fmt.page_length // 2, 10)  # half-lines → lines
-    top_margin = max(fmt.top_margin // 2, 1)
-    bottom_margin = max(fmt.bottom_margin // 2, 1)
-    body_height = page_lines - top_margin - bottom_margin
-    body_height = max(body_height, 3)
-
-    left = fmt.left_margin
-    page_num = fmt.page_number_start
-    output: list[str] = []
-
-    # Separate content at page break markers
-    pages_content: list[list[str]] = []
-    current_page: list[str] = []
-    for line in lines:
-        if line == _PAGE_BREAK_MARKER:
-            pages_content.append(current_page)
-            current_page = []
-        else:
-            current_page.append(line)
-    pages_content.append(current_page)
-
-    # Now split each section into pages of body_height
-    all_pages: list[list[str]] = []
-    for section in pages_content:
-        i = 0
-        while i < len(section) or (i == 0 and not section):
-            chunk = section[i : i + body_height]
-            all_pages.append(chunk)
-            i += body_height
-            if i == 0:
-                break  # empty section → one empty page
-
-    if not all_pages:
-        all_pages = [[""]]
-
-    for page_idx, page_body in enumerate(all_pages):
-        pn = page_num + page_idx
-
-        # Top margin
-        for _ in range(top_margin - 1):
-            output.append("")
-
-        # Header
-        hdr = header_text.replace("@", str(pn)) if header_text else ""
-        if hdr:
-            output.append(_pad_left(f"[bold]{hdr}[/bold]", left))
-        else:
-            output.append("")
-
-        # Body
-        for line in page_body:
-            output.append(line)
-
-        # Pad remaining body space
-        for _ in range(body_height - len(page_body)):
-            output.append("")
-
-        # Footer
-        ftr = footer_text.replace("@", str(pn)) if footer_text else ""
-        if ftr:
-            output.append(_pad_left(f"[dim]{ftr}[/dim]", left))
-        else:
-            output.append("")
-
-        # Bottom margin
-        for _ in range(bottom_margin - 1):
-            output.append("")
-
-        # Page separator (visible rule between pages)
-        if page_idx < len(all_pages) - 1:
-            rule_width = max(fmt.right_margin, 40)
-            output.append(f"[dim]{'─' * rule_width}  Page {pn}[/dim]")
-
-    return output
-
-
-def _buffer_has_merge_markers(buffer: list[str]) -> bool:
-    """Return True if any line contains a mail merge marker."""
-    return any(CTRL_MERGE in line for line in buffer)
+    return strip_inline(text)
 
 
 def _render_with_mail_merge(
@@ -701,54 +449,38 @@ def _render_with_mail_merge(
     db: MailMergeDB | None,
     highlight_profile: HighlightProfile = HighlightProfile.SAFARI_WRITER,
 ) -> list[str]:
-    """Render with mail merge substitution when applicable.
-
-    If the buffer contains merge markers and a DB with records is loaded,
-    renders one copy per record with page breaks between copies.
-    Otherwise renders the buffer as-is.
-    """
-    if highlight_profile == HighlightProfile.MARKDOWN:
-        return _render_markdown(buffer, fmt)
-
-    if not _buffer_has_merge_markers(buffer) or db is None or not db.records:
-        return _render_document(buffer, fmt)
-
-    all_lines: list[str] = []
-    for rec_idx, record in enumerate(db.records):
-        merged_buf = _apply_record(buffer, record)
-        rendered = _render_document(merged_buf, fmt)
-        if rec_idx > 0:
-            rule_width = max(fmt.right_margin, 40)
-            all_lines.append(
-                f"[bold cyan]{'═' * rule_width}  Record {rec_idx + 1}[/bold cyan]"
-            )
-        all_lines.extend(rendered)
-    return all_lines
+    """Like ``render_preview_lines`` but returns Rich markup strings."""
+    return [
+        line.markup
+        for line in render_preview_lines(buffer, fmt, db, highlight_profile)
+    ]
 
 
-def _render_markdown(buffer: list[str], fmt: GlobalFormat) -> list[str]:
-    """Render a Markdown buffer into ANSI-preview lines."""
+def _buffer_has_merge_markers(buffer: list[str]) -> bool:
+    """Return True if any line contains a mail merge marker."""
+    return any(CTRL_MERGE in line for line in buffer)
+
+
+def _render_markdown_text(buffer: list[str], fmt: GlobalFormat) -> list[Text]:
+    """Render a Markdown buffer with Rich's Markdown renderer, paginated."""
     from rich.console import Console
     from rich.markdown import Markdown
 
-    left = fmt.left_margin
-    right = fmt.right_margin
-    width = max(right - left, 10)
+    from safari_writer.preview_render import _paginate
 
-    text = "\n".join(buffer)
+    left = fmt.left_margin
+    width = max(fmt.right_margin - left, 10)
     console = Console(
         width=width, force_terminal=True, color_system="standard", no_color=False
     )
     with console.capture() as capture:
-        console.print(Markdown(text))
-    rendered_text = capture.get()
-
-    lines = rendered_text.splitlines()
-    padded_lines = [_pad_left(line, left) for line in lines]
-
-    # Markdown rendering doesn't currently support AtariWriter-style
-    # headers/footers in the .md file itself, but we can still paginate.
-    return _paginate(padded_lines, fmt, "", "")
+        console.print(Markdown("\n".join(buffer)))
+    lines = [
+        Text(" " * left) + Text.from_ansi(line)
+        for line in capture.get().splitlines()
+    ]
+    # Markdown files have no AtariWriter headers/footers, but still paginate.
+    return _paginate(lines, fmt, "", "")
 
 
 def _apply_record(buffer: list[str], record: list[str]) -> list[str]:
@@ -780,19 +512,11 @@ def _apply_record(buffer: list[str], record: list[str]) -> list[str]:
     return merged
 
 
-def _count_pages(rendered: list[str]) -> int:
+def _count_pages(rendered: Sequence[Text | str]) -> int:
     """Count pages by looking for page separator rules."""
-    count = 1
-    for line in rendered:
-        if "─" in line and "Page " in line:
-            count += 1
-    return count
+    return 1 + sum(1 for line in rendered if is_page_rule(line))
 
 
-def _page_at_line(rendered: list[str], offset: int) -> int:
+def _page_at_line(rendered: Sequence[Text | str], offset: int) -> int:
     """Determine which page a given scroll offset falls on."""
-    page = 1
-    for i in range(offset):
-        if i < len(rendered) and "─" in rendered[i] and "Page " in rendered[i]:
-            page += 1
-    return page
+    return 1 + sum(1 for line in rendered[:offset] if is_page_rule(line))

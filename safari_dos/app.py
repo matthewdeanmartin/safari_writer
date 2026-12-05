@@ -50,7 +50,7 @@ class SafariDosApp(App[SafariDosExitRequest | None]):
     def on_mount(self) -> None:
         if os.environ.get("SAFARI_HEADLESS") == "1":
             self.exit()
-        from safari_writer.themes import DEFAULT_THEME, THEMES, load_settings
+        from safari_core.themes import DEFAULT_THEME, THEMES, load_settings
 
         for theme in THEMES.values():
             self.register_theme(theme)
@@ -98,7 +98,7 @@ class SafariDosApp(App[SafariDosExitRequest | None]):
         self.push_screen(SafariDosHelpScreen())
 
     def open_style_switcher(self) -> None:
-        from safari_writer.screens.style_switcher import StyleSwitcherScreen
+        from safari_core.screens.style_switcher import StyleSwitcherScreen
 
         self.push_screen(StyleSwitcherScreen(self.theme))
 

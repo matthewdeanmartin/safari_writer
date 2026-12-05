@@ -1,34 +1,7 @@
 """Tests for search, replace, and tab-stop logic."""
 
-from unittest.mock import MagicMock, patch
 
-from safari_writer.screens.editor import EditorArea
-from safari_writer.state import AppState
-
-
-def make_editor(text: str = "") -> EditorArea:
-    state = AppState()
-    state.buffer = text.split("\n") if text else [""]
-    state.cursor_row = 0
-    state.cursor_col = 0
-
-    with patch("textual.widget.Widget.__init__", return_value=None):
-        ed = EditorArea.__new__(EditorArea)
-        ed.state = state
-        ed.tab_stops = set(range(5, 81, 5))
-        ed._search_active = False
-        ed._replace_active = False
-        ed._heading_active = False
-        ed._chain_active = False
-        ed._input_buffer = ""
-        ed._last_undo_action = ""
-
-    # Mock screen so set_message / update_status don't fail
-    mock_screen = MagicMock()
-    type(ed).screen = property(lambda self: mock_screen)
-    ed._mock_screen = mock_screen
-    return ed
-
+from tests.test_writer.editor_helpers import make_editor
 
 # ---------------------------------------------------------------------------
 # _find_in_line

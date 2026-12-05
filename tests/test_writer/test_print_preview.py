@@ -1,6 +1,6 @@
 """Tests for the ANSI print preview rendering engine."""
 
-from safari_writer.mail_merge_db import FieldDef, MailMergeDB
+from safari_core.mail_merge_db import FieldDef, MailMergeDB
 from safari_writer.screens.editor import (
     CTRL_BOLD,
     CTRL_CENTER,
@@ -69,9 +69,11 @@ class TestRenderInline:
         _, state = _render_inline(f"continue{CTRL_BOLD}", state)
         assert state[CTRL_BOLD] is False
 
-    def test_rich_brackets_escaped(self):
-        text, _ = _render_inline("array[0]", self._init_state())
-        assert "\\[" in text
+    def test_rich_brackets_survive_as_text(self):
+        from rich.text import Text
+
+        text, _ = _render_inline("array[0] and [bold]x", self._init_state())
+        assert Text.from_markup(text).plain == "array[0] and [bold]x"
 
 
 class TestStripInline:

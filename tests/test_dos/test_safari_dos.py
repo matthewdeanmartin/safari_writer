@@ -9,6 +9,8 @@ from unittest import mock
 
 import safari_dos
 import safari_dos.services as dos_services
+from safari_core.program_runner import ProgramExecutionResult
+from safari_core.screens.output_screen import OutputScreen
 from safari_dos.main import main as safari_dos_main
 from safari_dos.main import parse_args
 from safari_dos.screens import InputScreen, SafariDosBrowserScreen
@@ -36,10 +38,8 @@ from safari_dos.services import (
     zip_paths,
 )
 from safari_dos.state import SafariDosExitRequest, SafariDosLaunchConfig, SafariDosState
-from safari_writer.app import SafariWriterApp
-from safari_writer.program_runner import ProgramExecutionResult
+from safari_shell.app import SafariWriterApp
 from safari_writer.screens.file_ops import FilePromptScreen
-from safari_writer.screens.output_screen import OutputScreen
 
 
 def test_public_exports_are_explicit():
@@ -275,7 +275,7 @@ def test_main_launches_writer_when_app_requests_handoff(monkeypatch, tmp_path):
     document.write_text("Hello", encoding="utf-8")
     launched: list[list[str]] = []
     safari_dos_main_module = importlib.import_module("safari_dos.main")
-    safari_writer_main_module = importlib.import_module("safari_writer.main")
+    safari_writer_main_module = importlib.import_module("safari_shell.cli")
 
     class FakeApp:
         def __init__(
@@ -384,7 +384,7 @@ def test_main_edit_delegates_to_safari_writer(monkeypatch, tmp_path):
     document = tmp_path / "draft.sfw"
     document.write_text("Hello", encoding="utf-8")
     launched: list[list[str]] = []
-    safari_writer_main_module = importlib.import_module("safari_writer.main")
+    safari_writer_main_module = importlib.import_module("safari_shell.cli")
 
     monkeypatch.setattr(
         safari_writer_main_module,

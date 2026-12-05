@@ -12,9 +12,9 @@ from textual.binding import Binding
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Static
 
-import safari_writer.locale_info as _locale_info
-from safari_writer.mail_merge_db import DEFAULT_FIELDS as _DEFAULT_FIELDS
-from safari_writer.mail_merge_db import (
+import safari_core.locale_info as _locale_info
+from safari_core.mail_merge_db import DEFAULT_FIELDS as _DEFAULT_FIELDS
+from safari_core.mail_merge_db import (
     MAX_FIELD_DATA_LEN,
     MAX_FIELD_NAME_LEN,
     MAX_FIELDS,
@@ -23,9 +23,9 @@ from safari_writer.mail_merge_db import (
     load_mail_merge_db,
     save_mail_merge_db,
 )
-from safari_writer.mail_merge_db import MAX_RECORDS as _MAX_RECORDS
+from safari_core.mail_merge_db import MAX_RECORDS as _MAX_RECORDS
+from safari_core.windows_api import get_kernel32
 from safari_writer.state import AppState
-from safari_writer.windows_api import get_kernel32
 
 
 def _(s: str) -> str:

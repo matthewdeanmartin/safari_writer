@@ -7,9 +7,9 @@ from unittest.mock import MagicMock, PropertyMock, patch
 
 from textual.widgets import Static
 
-from safari_writer.app import SafariWriterApp
+from safari_core.mail_merge_db import MailMergeDB
+from safari_shell.app import SafariWriterApp
 from safari_writer.document_io import load_demo_document_buffer
-from safari_writer.mail_merge_db import MailMergeDB
 from safari_writer.screens.editor import (
     CTRL_BOLD,
     CTRL_CENTER,
@@ -115,10 +115,10 @@ def test_do_demo_loads_bundled_document(monkeypatch):
     opened: list[AppState] = []
 
     monkeypatch.setattr(
-        "safari_writer.app.load_demo_document_buffer", lambda: ["demo", "text"]
+        "safari_shell.app.load_demo_document_buffer", lambda: ["demo", "text"]
     )
     monkeypatch.setattr(
-        "safari_writer.app.load_demo_mail_merge_db", lambda: MailMergeDB()
+        "safari_shell.app.load_demo_mail_merge_db", lambda: MailMergeDB()
     )
     monkeypatch.setattr(app, "set_message", lambda msg: messages.append(msg))
     monkeypatch.setattr(app, "_open_editor", lambda: opened.append(app.state))
@@ -140,7 +140,7 @@ def test_do_demo_reports_resource_errors(monkeypatch):
     messages: list[str] = []
 
     monkeypatch.setattr(
-        "safari_writer.app.load_demo_document_buffer",
+        "safari_shell.app.load_demo_document_buffer",
         MagicMock(side_effect=FileNotFoundError("missing demo")),
     )
     monkeypatch.setattr(app, "set_message", lambda msg: messages.append(msg))

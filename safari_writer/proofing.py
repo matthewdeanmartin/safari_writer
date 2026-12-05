@@ -26,7 +26,7 @@ def make_checker(lang: str | None = None) -> SpellChecker | None:
     Falls back to the bare language code (e.g. ``'de'``) if the full tag
     (e.g. ``'de_DE'``) is not available.
     """
-    from safari_writer.locale_info import LANGUAGE, LOCALE
+    from safari_core.locale_info import LANGUAGE, LOCALE
 
     lang = lang or LOCALE
     try:

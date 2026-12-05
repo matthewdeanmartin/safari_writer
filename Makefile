@@ -3,6 +3,10 @@
 # Use the *-writer, *-dos, and *-all targets to scope work to one module or both.
 
 WRITER_MODULE := safari_writer
+CORE_MODULE := safari_core
+SHELL_MODULE := safari_shell
+# The Writer app as shipped: the writer module plus the shared core and the suite shell.
+WRITER_APP := $(WRITER_MODULE) $(CORE_MODULE) $(SHELL_MODULE)
 DOS_MODULE := safari_dos
 CHAT_MODULE := safari_chat
 BASE_MODULE := safari_base
@@ -13,19 +17,20 @@ VIEW_MODULE := safari_view
 REPL_MODULE := safari_repl
 SLIDES_MODULE := safari_slides
 BASIC_MODULE := safari_basic
-ALL_MODULES := $(WRITER_MODULE) $(DOS_MODULE) $(CHAT_MODULE) $(FED_MODULE) $(ASM_MODULE) $(READER_MODULE) $(VIEW_MODULE) $(REPL_MODULE) $(SLIDES_MODULE) $(BASIC_MODULE)
-MYPY_MODULES := $(WRITER_MODULE) $(DOS_MODULE) $(CHAT_MODULE) $(BASE_MODULE) $(FED_MODULE) $(ASM_MODULE) $(READER_MODULE) $(VIEW_MODULE) $(REPL_MODULE) $(SLIDES_MODULE) $(BASIC_MODULE)
-PYTEST_COVERAGE_MODULES := $(WRITER_MODULE) $(DOS_MODULE) $(CHAT_MODULE) $(BASE_MODULE) $(FED_MODULE) $(ASM_MODULE) $(READER_MODULE) $(VIEW_MODULE) $(REPL_MODULE) $(SLIDES_MODULE) $(BASIC_MODULE)
+ALL_MODULES := $(WRITER_APP) $(DOS_MODULE) $(CHAT_MODULE) $(FED_MODULE) $(ASM_MODULE) $(READER_MODULE) $(VIEW_MODULE) $(REPL_MODULE) $(SLIDES_MODULE) $(BASIC_MODULE)
+MYPY_MODULES := $(WRITER_APP) $(DOS_MODULE) $(CHAT_MODULE) $(BASE_MODULE) $(FED_MODULE) $(ASM_MODULE) $(READER_MODULE) $(VIEW_MODULE) $(REPL_MODULE) $(SLIDES_MODULE) $(BASIC_MODULE)
+PYTEST_COVERAGE_MODULES := $(WRITER_APP) $(DOS_MODULE) $(CHAT_MODULE) $(BASE_MODULE) $(FED_MODULE) $(ASM_MODULE) $(READER_MODULE) $(VIEW_MODULE) $(REPL_MODULE) $(SLIDES_MODULE) $(BASIC_MODULE)
 FORMAT_TARGETS := $(ALL_MODULES) tests
 
 PYLINT_RULES := --disable=all --enable=E,F,W0611,W0612
 UV_SYNC_DEFAULT_FLAGS := --quiet --no-progress
 UV_SYNC_VERBOSE_FLAGS := --verbose
-PYTEST_RANDOM_SEED := $(shell uv run python -c "import secrets; print(secrets.randbits(32))")
-PYTEST_RANDOM_FLAGS := --randomly-seed=$(PYTEST_RANDOM_SEED)
+# Computed on first use, then fixed, so `make` / `make help` stay instant.
+PYTEST_RANDOM_SEED = $(eval PYTEST_RANDOM_SEED := $(shell uv run python -c "import secrets; print(secrets.randbits(32))"))$(PYTEST_RANDOM_SEED)
+PYTEST_RANDOM_FLAGS = --randomly-seed=$(PYTEST_RANDOM_SEED)
 PYTEST_PARALLEL_FLAGS := -n 8
-PYTEST_DEFAULT_FLAGS := -q --disable-warnings $(PYTEST_PARALLEL_FLAGS) $(PYTEST_RANDOM_FLAGS)
-PYTEST_VERBOSE_FLAGS := -v $(PYTEST_PARALLEL_FLAGS) $(PYTEST_RANDOM_FLAGS)
+PYTEST_DEFAULT_FLAGS = -q --disable-warnings $(PYTEST_PARALLEL_FLAGS) $(PYTEST_RANDOM_FLAGS)
+PYTEST_VERBOSE_FLAGS = -v $(PYTEST_PARALLEL_FLAGS) $(PYTEST_RANDOM_FLAGS)
 PYTEST_COVERAGE_REPORT_FLAGS := --cov-report=term-missing --cov-report=xml:coverage.xml
 RUFF_CHECK_DEFAULT_FLAGS := --quiet --fix
 RUFF_CHECK_VERBOSE_FLAGS := --verbose --fix
@@ -37,6 +42,15 @@ MYPY_DEFAULT_FLAGS := --config-file pyproject.toml --no-pretty --hide-error-cont
 MYPY_VERBOSE_FLAGS := -v
 TOX_DEFAULT_FLAGS := -q
 TOX_VERBOSE_FLAGS := -v
+
+.DEFAULT_GOAL := help
+
+##@ Start here
+
+.PHONY: help
+help: ## List the jobs (this screen)
+	@echo "Usage: make <job>   (most jobs also have a -verbose variant, e.g. make test-verbose)"
+	@awk 'BEGIN {FS = ":.*## "} /^##@ / {printf "\n%s\n", substr($$0, 5)} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: locale locale-verbose \
 	install install-verbose \
@@ -50,19 +64,21 @@ TOX_VERBOSE_FLAGS := -v
 	format format-verbose format-all format-all-verbose format-writer format-writer-verbose format-dos format-dos-verbose format-chat format-chat-verbose format-fed format-fed-verbose format-reader format-reader-verbose \
 	publish publish-verbose
 
-locale:
+locale: ## Recompile translation catalogs (.po -> .mo)
 	@uv run --no-sync python scripts/compile_mo.py
 
 locale-verbose:
 	@uv run --no-sync python scripts/compile_mo.py
 
-install:
+install: ## Install / sync dependencies with uv
 	@uv sync $(UV_SYNC_DEFAULT_FLAGS)
 
 install-verbose:
 	@uv sync $(UV_SYNC_VERBOSE_FLAGS)
 
-run: run-writer
+##@ Run the apps
+
+run: run-writer ## Run Safari Writer, the main app
 
 run-verbose: run-writer-verbose
 
@@ -72,7 +88,7 @@ run-writer:
 run-writer-verbose:
 	@uv run safari-writer --verbose
 
-run-dos:
+run-dos: ## Run Safari DOS (file manager) on its own
 	@uv run --quiet safari-dos
 
 run-dos-verbose:
@@ -96,7 +112,7 @@ run-reader:
 run-reader-verbose:
 	@uv run --verbose safari-reader
 
-dev: dev-writer
+dev: dev-writer ## Run Safari Writer with Textual dev tools
 
 dev-verbose: dev-writer-verbose
 
@@ -130,7 +146,9 @@ dev-reader:
 dev-reader-verbose:
 	@uv run textual run --dev safari_reader/main.py
 
-test:
+##@ Test and check
+
+test: ## Run unit tests (tests/)
 	@echo pytest-randomly seed: $(PYTEST_RANDOM_SEED)
 	@uv run pytest tests/ $(PYTEST_DEFAULT_FLAGS)
 
@@ -139,12 +157,11 @@ test-verbose:
 	@uv run pytest tests/ $(PYTEST_VERBOSE_FLAGS)
 
 # safari_fed's Mastodon client driven against the local mastodon_mock server (no
-# live instance, no API keys). Self-skips on Python <3.13 or if mastodon_mock
-# isn't installed. See test_integration/README_fed_mock.md.
-test-fed-integration:
+# live instance, no API keys). Self-skips if mastodon_mock isn't installed. See test_integration/README_fed_mock.md.
+test-fed-integration: ## Run Safari Fed against the local Mastodon mock
 	@uv run pytest test_integration/test_fed_against_mock.py -v
 
-coverage:
+coverage: ## Unit tests with coverage report
 	@echo pytest-randomly seed: $(PYTEST_RANDOM_SEED)
 	@uv run pytest tests/ $(PYTEST_DEFAULT_FLAGS) $(foreach module,$(PYTEST_COVERAGE_MODULES),--cov=$(module)) $(PYTEST_COVERAGE_REPORT_FLAGS)
 
@@ -152,48 +169,22 @@ coverage-verbose:
 	@echo pytest-randomly seed: $(PYTEST_RANDOM_SEED)
 	@uv run pytest tests/ $(PYTEST_VERBOSE_FLAGS) $(foreach module,$(PYTEST_COVERAGE_MODULES),--cov=$(module)) $(PYTEST_COVERAGE_REPORT_FLAGS)
 
-tox:
+tox: ## Run tests on every supported Python version
 	@uv run tox $(TOX_DEFAULT_FLAGS)
 
 tox-verbose:
 	@uv run tox $(TOX_VERBOSE_FLAGS)
 
-check: test lint mypy
+check: test lint mypy ## Everything that must pass before calling work done
 
 # CI alias: what the build server runs. Mirrors `check` but named explicitly so
 # workflows can target a stable name. No format-check here — formatting happens
 # locally, not on paid build minutes.
 check-ci: test lint mypy
 
-# -- Python 3.15 trial run ---------------------------------------------------
-# Uses a dedicated venv so the normal .venv is never clobbered.
-
-PY315 := 3.15.0rc2
-VENV315 := .venv315rc2
-PY315_EXE := $(VENV315)/Scripts/python.exe
-
-.PHONY: venv315 venv315-clean test315 check315
-
-venv315:
-	@echo "Creating Python $(PY315) trial venv at $(VENV315)"
-	@test -x $(PY315_EXE) || uv venv $(VENV315) --python $(PY315)
-	uv pip install -e . --group dev --python $(PY315_EXE)
-
-venv315-clean:
-	@echo "Recreating Python $(PY315) trial venv from scratch"
-	uv venv $(VENV315) --python $(PY315) --clear
-	@$(MAKE) venv315
-
-test315: venv315
-	@echo "Running unit tests on Python $(PY315)"
-	$(PY315_EXE) -m pytest tests -q -p no:randomly
-
-check315: test315
-	@echo "Python $(PY315) checks passed."
-
 check-verbose: test-verbose lint-verbose mypy-verbose
 
-lint: lint-all
+lint: lint-all ## ruff (with fixes) + pylint on all modules
 
 lint-verbose: lint-all-verbose
 
@@ -232,10 +223,10 @@ lint-ruff-all-verbose:
 	@uv run ruff check $(RUFF_CHECK_VERBOSE_FLAGS) $(ALL_MODULES)
 
 lint-ruff-writer:
-	@uv run ruff check $(RUFF_CHECK_DEFAULT_FLAGS) $(WRITER_MODULE)
+	@uv run ruff check $(RUFF_CHECK_DEFAULT_FLAGS) $(WRITER_APP)
 
 lint-ruff-writer-verbose:
-	@uv run ruff check $(RUFF_CHECK_VERBOSE_FLAGS) $(WRITER_MODULE)
+	@uv run ruff check $(RUFF_CHECK_VERBOSE_FLAGS) $(WRITER_APP)
 
 lint-ruff-dos:
 	@uv run ruff check $(RUFF_CHECK_DEFAULT_FLAGS) $(DOS_MODULE)
@@ -272,10 +263,10 @@ pylint-all-verbose:
 	@uv run pylint $(PYLINT_VERBOSE_FLAGS) $(ALL_MODULES)
 
 pylint-writer:
-	@uv run pylint $(PYLINT_DEFAULT_FLAGS) $(WRITER_MODULE)
+	@uv run pylint $(PYLINT_DEFAULT_FLAGS) $(WRITER_APP)
 
 pylint-writer-verbose:
-	@uv run pylint $(PYLINT_VERBOSE_FLAGS) $(WRITER_MODULE)
+	@uv run pylint $(PYLINT_VERBOSE_FLAGS) $(WRITER_APP)
 
 pylint-dos:
 	@uv run pylint $(PYLINT_DEFAULT_FLAGS) $(DOS_MODULE)
@@ -301,7 +292,7 @@ pylint-reader:
 pylint-reader-verbose:
 	@uv run pylint $(PYLINT_VERBOSE_FLAGS) $(READER_MODULE)
 
-mypy: mypy-writer
+mypy: mypy-writer ## Type-check the Writer app: writer, core, shell (mypy-all: every module)
 
 mypy-verbose: mypy-writer-verbose
 
@@ -310,10 +301,10 @@ mypy-all: mypy-writer mypy-dos mypy-chat mypy-base mypy-fed mypy-asm mypy-repl m
 mypy-all-verbose: mypy-writer-verbose mypy-dos-verbose mypy-chat-verbose mypy-base-verbose mypy-fed-verbose mypy-asm-verbose mypy-repl-verbose mypy-reader-verbose mypy-slides-verbose mypy-view-verbose mypy-basic-verbose
 
 mypy-writer:
-	@uv run mypy $(MYPY_DEFAULT_FLAGS) -p $(WRITER_MODULE)
+	@uv run mypy $(MYPY_DEFAULT_FLAGS) -p $(WRITER_MODULE) -p $(CORE_MODULE) -p $(SHELL_MODULE)
 
 mypy-writer-verbose:
-	@uv run mypy $(MYPY_DEFAULT_FLAGS) $(MYPY_VERBOSE_FLAGS) -p $(WRITER_MODULE)
+	@uv run mypy $(MYPY_DEFAULT_FLAGS) $(MYPY_VERBOSE_FLAGS) -p $(WRITER_MODULE) -p $(CORE_MODULE) -p $(SHELL_MODULE)
 
 mypy-dos:
 	@uv run mypy $(MYPY_DEFAULT_FLAGS) -p $(DOS_MODULE)
@@ -375,7 +366,7 @@ mypy-basic:
 mypy-basic-verbose:
 	@uv run mypy $(MYPY_DEFAULT_FLAGS) $(MYPY_VERBOSE_FLAGS) -p $(BASIC_MODULE)
 
-format: format-all
+format: format-all ## Format code with ruff
 
 format-verbose: format-all-verbose
 
@@ -386,10 +377,10 @@ format-all-verbose:
 	@uv run ruff format $(RUFF_FORMAT_VERBOSE_FLAGS) $(FORMAT_TARGETS)
 
 format-writer:
-	@uv run ruff format $(RUFF_FORMAT_DEFAULT_FLAGS) $(WRITER_MODULE)
+	@uv run ruff format $(RUFF_FORMAT_DEFAULT_FLAGS) $(WRITER_APP)
 
 format-writer-verbose:
-	@uv run ruff format $(RUFF_FORMAT_VERBOSE_FLAGS) $(WRITER_MODULE)
+	@uv run ruff format $(RUFF_FORMAT_VERBOSE_FLAGS) $(WRITER_APP)
 
 format-dos:
 	@uv run ruff format $(RUFF_FORMAT_DEFAULT_FLAGS) $(DOS_MODULE)
@@ -415,7 +406,7 @@ format-reader:
 format-reader-verbose:
 	@uv run ruff format $(RUFF_FORMAT_VERBOSE_FLAGS) $(READER_MODULE)
 
-publish: test
+publish: test ## Run tests, then build the wheel and sdist
 	@uv run python -c "from pathlib import Path; import shutil; shutil.rmtree(Path('dist'), ignore_errors=True)"
 	@uv run hatch -q build
 
@@ -445,3 +436,9 @@ dont-be-lazy:
 .PHONY: pydoc-docs
 pydoc-docs:
 	@uv run pydoc_fork safari_writer -o ./pydoc/
+
+##@ Maintenance
+
+.PHONY: bench
+bench: ## Time the editor per keystroke on 10,000-line files (ops/performance_check.md)
+	@uv run --no-sync python scripts/bench_editor.py

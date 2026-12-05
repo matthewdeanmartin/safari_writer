@@ -14,15 +14,15 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from safari_writer.export_md import export_markdown
-from safari_writer.export_ps import export_postscript
-from safari_writer.mail_merge_db import (
+from safari_core.mail_merge_db import (
     FieldDef,
     MailMergeDB,
     apply_mail_merge_to_buffer,
     load_mail_merge_db,
     save_mail_merge_db,
 )
+from safari_writer.export_md import export_markdown
+from safari_writer.export_ps import export_postscript
 from safari_writer.screens.editor import CTRL_MERGE
 from safari_writer.screens.mail_merge import (
     MODE_ENTER,

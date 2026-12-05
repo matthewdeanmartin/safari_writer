@@ -8,7 +8,7 @@ from pathlib import Path
 
 from safari_reader.app import SafariReaderApp
 from safari_reader.state import SafariReaderExitRequest
-from safari_writer.cli_version import version_string
+from safari_core.cli_version import version_string
 
 __all__ = ["build_parser", "main", "parse_args"]
 
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         isinstance(result, SafariReaderExitRequest)
         and result.action == "open-in-writer"
     ):
-        from safari_writer.main import main as safari_writer_main
+        from safari_shell.cli import main as safari_writer_main
 
         if result.document_path is None:
             return 0

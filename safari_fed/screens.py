@@ -629,7 +629,7 @@ class SafariFedMainScreen(Screen[None]):
     def _run_macro(self) -> None:
         """Open the macro picker and run the selected .BAS file against the current post."""
         from safari_basic.runner import MacroRunner
-        from safari_writer.screens.macro_picker import MacroPickerScreen
+        from safari_core.screens.macro_picker import MacroPickerScreen
 
         post = self.state.current_post()
         context = MacroRunner.build_context(

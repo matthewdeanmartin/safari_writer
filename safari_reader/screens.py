@@ -328,7 +328,7 @@ class SafariReaderMainMenuScreen(Screen):
         elif choice == "settings":
             self.app.push_screen(SafariReaderSettingsScreen(self.state))
         elif choice == "theme":
-            from safari_writer.screens.style_switcher import StyleSwitcherScreen
+            from safari_core.screens.style_switcher import StyleSwitcherScreen
 
             self.app.push_screen(StyleSwitcherScreen(self.app.theme))
         elif choice == "quit":
@@ -1707,7 +1707,7 @@ class SafariReaderSettingsScreen(Screen):
         self._refresh_screen()
 
     def action_style_switcher(self) -> None:
-        from safari_writer.screens.style_switcher import StyleSwitcherScreen
+        from safari_core.screens.style_switcher import StyleSwitcherScreen
 
         self.app.push_screen(StyleSwitcherScreen(self.app.theme))
 

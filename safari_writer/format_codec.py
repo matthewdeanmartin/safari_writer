@@ -14,11 +14,13 @@ import re as _re
 __all__ = [
     "decode_sfw",
     "encode_sfw",
+    "expand_paragraph_marks",
     "extract_sfw_metadata",
     "has_controls",
     "inject_sfw_metadata",
     "is_sfw",
     "strip_controls",
+    "wrap_for_print",
 ]
 
 # Internal control bytes → .sfw tag (without the leading backslash)
@@ -45,6 +47,10 @@ _DECODE_MAP: dict[str, str] = {v: k for k, v in _ENCODE_MAP.items()}
 
 # All control bytes we use (for stripping)
 _CONTROL_CHARS = set(_ENCODE_MAP.keys())
+
+PARA_MARK = "\x10"  # paragraph mark (see safari_writer.editor.codes.CTRL_PARA)
+# Lines starting with these are structure lines (header, footer, heading, chain).
+_STRUCTURE_STARTS = frozenset({"\x12", "\x13", "\x14", "\x16"})
 
 
 def encode_sfw(buffer: list[str]) -> str:
@@ -160,3 +166,93 @@ def inject_sfw_metadata(metadata: dict[str, str], body: str) -> str:
         return body
     header = "\n".join(f"%%{k}: {v}" for k, v in sorted(metadata.items()))
     return header + "\n" + body
+
+
+def expand_paragraph_marks(buffer: list[str]) -> list[str]:
+    """Split lines at mid-line paragraph marks so each starts its own paragraph.
+
+    A paragraph mark (``PARA_MARK``, shown as ¶) begins a new, indented paragraph
+    without a carriage return. Print and export only treat a mark at the start
+    of a line as a paragraph start, so ``"a¶b¶c"`` becomes
+    ``["a", "¶b", "¶c"]``. Header, footer, heading and chain lines are left
+    alone.
+    """
+    out: list[str] = []
+    for line in buffer:
+        if PARA_MARK not in line[1:] or (line and line[0] in _STRUCTURE_STARTS):
+            out.append(line)
+            continue
+        first, *rest = line.split(PARA_MARK)
+        if line.startswith(PARA_MARK):
+            # "¶a¶b".split -> ["", "a", "b"]; keep the leading mark on "a".
+            out.extend(PARA_MARK + part for part in rest)
+        else:
+            out.append(first)
+            out.extend(PARA_MARK + part for part in rest)
+    return out
+
+
+_TOGGLE_CODES = ("\x01", "\x02", "\x05", "\x06", "\x07")  # bold, underline, elongate, super, sub
+_ALIGN_CODES = ("\x03", "\x04")  # center, flush right
+_PAGE_EJECT = "\x15"
+
+
+def _visible_len(text: str) -> int:
+    return sum(1 for ch in text if ord(ch) >= 0x20 or ch == "\t")
+
+
+def _split_words(body: str, first_width: int, width: int) -> list[str]:
+    """Greedy word wrap counting only visible characters."""
+    pieces: list[str] = []
+    current = ""
+    current_len = 0
+    limit = max(1, first_width)
+    for word in body.split(" "):
+        word_len = _visible_len(word)
+        if current and current_len + 1 + word_len > limit:
+            pieces.append(current)
+            current, current_len, limit = word, word_len, max(1, width)
+        elif current or current_len:
+            current += " " + word
+            current_len += 1 + word_len
+        else:
+            current, current_len = word, word_len
+    pieces.append(current)
+    return pieces
+
+
+def wrap_for_print(buffer: list[str], width: int, para_indent: int = 0) -> list[str]:
+    """Wrap paragraph lines to ``width`` characters for line-by-line printers.
+
+    The editor keeps each paragraph on one buffer line and wraps only on
+    screen, so exporters that print one buffer line per printed line (PDF,
+    PostScript) need the paragraph split first. Formatting toggles open at a
+    break are closed at the end of the line and reopened on the next, centre /
+    flush-right codes are repeated, and the paragraph indent applies to the
+    first line only.
+    """
+    out: list[str] = []
+    for line in buffer:
+        if not line or line[0] in _STRUCTURE_STARTS or line[0] == _PAGE_EJECT:
+            out.append(line)
+            continue
+        is_para = line.startswith(PARA_MARK)
+        body = line[1:] if is_para else line
+        align = body[0] if body[:1] in _ALIGN_CODES else ""
+        body = body[len(align):]
+        first_width = width - (para_indent if is_para else 0)
+        if _visible_len(body) <= first_width:
+            out.append(line)
+            continue
+        pieces = _split_words(body, first_width, width)
+        active: set[str] = set()
+        for index, piece in enumerate(pieces):
+            reopen = "".join(code for code in _TOGGLE_CODES if code in active)
+            for ch in piece:
+                if ch in _TOGGLE_CODES:
+                    active ^= {ch}
+            is_last = index == len(pieces) - 1
+            close = "" if is_last else "".join(c for c in _TOGGLE_CODES if c in active)
+            lead = (PARA_MARK if is_para and index == 0 else "") + align
+            out.append(lead + reopen + piece + close)
+    return out

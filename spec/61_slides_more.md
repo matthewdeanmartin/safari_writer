@@ -1,3 +1,5 @@
+> **Status: FROZEN** (since 2026-12-05). This module is kept, not abandoned, but it is not evolving during the current epic. Only mechanical changes needed to keep it building and passing tests are allowed. See `spec/ROADMAP.md`.
+
 Below is the **addendum specification** describing how a **reference implementation of SlideMD** could be built. This focuses on **architecture, parsing, rendering, and export pipelines**, while remaining implementation-agnostic enough that different languages could implement it.
 
 ______________________________________________________________________

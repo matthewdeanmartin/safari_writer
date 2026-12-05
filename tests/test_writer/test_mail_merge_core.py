@@ -7,9 +7,7 @@ import json
 
 import pytest
 
-from safari_writer.export_md import export_markdown
-from safari_writer.export_ps import export_postscript
-from safari_writer.mail_merge_db import (
+from safari_core.mail_merge_db import (
     DEFAULT_FIELDS,
     MAX_FIELD_DATA_LEN,
     MAX_FIELD_NAME_LEN,
@@ -23,6 +21,8 @@ from safari_writer.mail_merge_db import (
     save_mail_merge_db,
     validate_mail_merge_data,
 )
+from safari_writer.export_md import export_markdown
+from safari_writer.export_ps import export_postscript
 from safari_writer.screens.editor import CTRL_MERGE
 from safari_writer.screens.print_screen import (
     _apply_record,

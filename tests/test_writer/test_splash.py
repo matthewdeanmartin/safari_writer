@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from importlib import resources
 
-from safari_writer.splash import (
+from safari_shell.splash import (
     DEFAULT_SPLASH_STYLE,
     SPLASH_DURATION_SECONDS,
     maybe_show_splash,
@@ -50,7 +50,7 @@ def test_maybe_show_splash_runs_when_terminal_supports_it(monkeypatch):
     called: list[tuple[float, object | None]] = []
 
     monkeypatch.setattr(
-        "safari_writer.splash.run_splash",
+        "safari_shell.splash.run_splash",
         lambda duration=SPLASH_DURATION_SECONDS, style=None: called.append(
             (duration, style)
         ),

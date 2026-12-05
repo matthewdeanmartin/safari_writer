@@ -1,3 +1,5 @@
+> **Status: FROZEN** (since 2026-12-05). This module is kept, not abandoned, but it is not evolving during the current epic. Only mechanical changes needed to keep it building and passing tests are allowed. See `spec/ROADMAP.md`.
+
 Below is a product/specification document for a **terminal book reader** with the **UI feel of AtariWriter-era software**, but designed for a modern machine and keyboard. I’ve grounded the historical bits in AtariWriter’s menu-driven feel and Atari DOS’s menu model, and I’ve used Project Gutenberg as the obvious public-domain source because it offers search, categories, top downloads, and a large public-domain catalog. ([Atari Magazines][1])
 
 ______________________________________________________________________

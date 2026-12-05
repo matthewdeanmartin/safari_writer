@@ -1,3 +1,5 @@
+> **Status: NEEDS DESIGN** (since 2026-12-05). Do not write new Safari Base feature code until an analysis and design document has been reviewed by the maintainer. This file is input to that analysis, not an approved plan. See `spec/ROADMAP.md`.
+
 This specification defines the functional requirements and architectural design for **Project Safari Base**, a modern, clean-room reimplementation of the dBASE III Plus environment. The goal is to provide a historically accurate User Interface (TUI) and command language compatibility while leveraging a modern SQLite backend.
 
 ______________________________________________________________________

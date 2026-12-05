@@ -1,11 +1,18 @@
 ## Project Vibe
 
-Safari Writer is a Textual TUI application that clones AtariWriter. The aesthetic is retro, classic, CLI-first. We
+Safari Writer is a suite of Textual TUI tools in the spirit of AtariWriter, Atari DOS and the Apple II office suites: a word processor, file manager and database tied together by menus. The aesthetic is retro, classic, CLI-first. We
 value:
 
 - Clean, readable code over clever tricks
 - Consistency with existing patterns
 - Working code over premature abstraction
+
+## Where things live
+
+- `spec/ROADMAP.md`: current epic and sprints. Pick work from the current sprint in `spec/sprints/`, or from `spec/BACKLOG.md`.
+- `spec/README.md`: spec index and module status. Frozen modules (Chat, Fed, Reader, View, Slides, ASM, REPL, BASIC) accept only fixes that keep them building; Safari Base needs a reviewed design before feature work.
+- `ops/`: recurring procedures (Python upgrades, changelog and release, help/i18n/shortcut audits).
+- `docs/`: this user documentation.
 
 ## Development Environment
 
@@ -145,25 +152,28 @@ class TestTypeChar:
         ...
 ```
 
-### Testing UI Without a Running App
+### Testing the editor
 
-Use `unittest.mock.patch` to bypass Textual's Widget initialization. See `tests/test_editor.py` for the pattern:
+The editor is split so most of it can be tested without Textual:
+
+- `safari_writer/editor/document.py` (editing operations), `undo.py` and `layout.py` are plain Python. Test them directly.
+- For the widget, use `tests/test_writer/editor_helpers.py`: `make_editor(text, filename)` builds a real, unmounted `EditorArea` with a mock screen (`ed._mock_screen`), `press(ed, key, char)` sends a key through the key map, and `rendered_rows(ed)` returns what `render_line` draws.
+- For behaviour that needs a real window (wrapping, scrolling, the status bar, save/reload), mount `EditorScreen` with Textual's pilot. See `tests/test_writer/test_editor_view.py`.
 
 ```python
-def make_editor(text: str = "") -> EditorArea:
-    """Return an EditorArea with a fresh state, bypassing Textual Widget init."""
-    state = AppState()
-    state.buffer = text.split("\n") if text else [""]
-    state.cursor_row = 0
-    state.cursor_col = 0
+from tests.test_writer.editor_helpers import make_editor, press, rendered_rows
 
-    with patch("textual.widget.Widget.__init__", return_value=None):
-        ed = EditorArea.__new__(EditorArea)
-        ed.state = state
-        ed.tab_stops = set(range(5, 81, 5))
-        # Initialize other attrs...
-    return ed
+def test_typing_an_email_address():
+    ed = make_editor("", "notes.txt")
+    for ch in "me@example.com":
+        press(ed, ch, ch)
+    assert ed.state.buffer == ["me@example.com"]
+    assert rendered_rows(ed) == ["me@example.com "]  # trailing cell is the cursor
 ```
+
+Don't assign to class attributes of `EditorArea` in tests (e.g. `type(ed).screen = ...`); it leaks into every later test. Use `make_editor` or `patch.object`.
+
+Performance: see `ops/performance_check.md` and `scripts/bench_editor.py`.
 
 ## Linting and Type Checking
 
@@ -194,28 +204,25 @@ Tools used:
 
 ## File Organization
 
+The packages are layered. A layer may import the layers above it in this list, never below or sideways; `tests/test_package_boundaries.py` enforces it.
+
 ```
-safari_writer/
-    __init__.py
-    main.py              # Entry point
-    app.py               # Main App class
-    state.py             # Dataclasses for state
-    themes.py            # Theme definitions
-    screens/
-        __init__.py
-        editor.py
-        proofreader.py
-        ...
-    export_md.py
-    format_codec.py
-    ...
-safari_dos/
-    ...                  # Companion file browser app
-tests/
-    test_editor.py
-    test_proofreader.py
-    ...
+safari_basic/, safari_asm/, safari_base/lang/   # 0. language runtimes: import nothing else
+safari_core/            # 1. shared: themes, i18n + locales, file types, mail-merge data,
+                        #    program runner, slide detection, shared screens, bundled macros
+safari_writer/          # 2. modules: the word processor (editor/, screens/, exporters, ...)
+safari_dos/             #    the file manager
+safari_base/            #    the database (needs design; see spec/ROADMAP.md)
+safari_chat/ ...        #    frozen modules
+safari_shell/           # 3. the suite: main app and menu hub (app.py), CLI (cli.py), splash
+tests/                  # unit tests, one folder per module
 ```
+
+Rules of thumb:
+
+- Something two modules both need goes in `safari_core`, not in one of the modules.
+- Modules never import each other. If Writer needs to open DOS, it asks the app (the shell wires the screens together).
+- A module's `main.py` / `__main__.py` may import `safari_shell`, because they are launchers.
 
 ## Adding a New Screen
 
@@ -225,7 +232,7 @@ tests/
 1. Create class inheriting from `Screen`
 1. Add BINDINGS, compose(), and handlers
 1. Add docstrings to everything
-1. Register in `app.py` if accessible from main menu
+1. If it should be reachable from the main menu, wire it up in `safari_shell/app.py`
 1. Write tests in `tests/test_new_feature.py`
 
 ## Adding a New Test
@@ -245,7 +252,17 @@ tests/
 - Don't add new dependencies without discussion
 - Don't use bare `python` — use `make` or `uv run`
 
+## Changelog
+
+Every user-visible change gets an entry in `[Unreleased]`, added with `kaclm`:
+
+```bash
+uv run kaclm add -t fixed -m "What was broken, from the user's point of view."
+```
+
+See `ops/changelog_and_release.md`. Releases are cut by CI.
+
 ## Getting Help
 
-- Read specs in `spec/*.md` for feature requirements
-- Check `TODO.md` for known tasks
+- Read specs in `spec/` for feature requirements (start at `spec/README.md`)
+- Check `spec/ROADMAP.md`, the current sprint, and `spec/BACKLOG.md` for known tasks

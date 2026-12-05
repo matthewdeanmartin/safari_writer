@@ -1,5 +1,5 @@
-from safari_writer.file_types import resolve_file_profile
-from safari_writer.program_runner import (
+from safari_core.file_types import resolve_file_profile
+from safari_core.program_runner import (
     is_runnable_path,
     run_program_file,
     run_program_source,

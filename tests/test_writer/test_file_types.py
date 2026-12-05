@@ -1,6 +1,6 @@
 """Tests for file type awareness (spec 10)."""
 
-from safari_writer.file_types import (
+from safari_core.file_types import (
     HighlightProfile,
     StorageMode,
     resolve_file_profile,

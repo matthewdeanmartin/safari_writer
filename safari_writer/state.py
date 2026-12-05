@@ -5,17 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING
 
-from safari_writer.file_types import (
+from safari_core.file_types import (
     FileProfile,
     HighlightProfile,
     StorageMode,
     resolve_file_profile,
 )
+from safari_writer.editor.undo import UndoHistory
 
 __all__ = ["AppState", "GlobalFormat"]
 
 if TYPE_CHECKING:
-    from safari_writer.mail_merge_db import MailMergeDB
+    from safari_core.mail_merge_db import MailMergeDB
 
 
 @dataclass
@@ -85,11 +86,8 @@ class AppState:
     file_profile: FileProfile = field(
         default_factory=lambda: resolve_file_profile("untitled.sfw")
     )
-    # Undo stack: list of (buffer_snapshot, cursor_row, cursor_col) tuples
-    _undo_stack: list[tuple[list[str], int, int]] = field(
-        default_factory=list, repr=False
-    )
-    UNDO_MAX: int = field(default=50, repr=False)
+    # Grouped undo/redo history (see safari_writer.editor.undo)
+    undo: UndoHistory = field(default_factory=UndoHistory, repr=False)
 
     @property
     def storage_mode(self) -> StorageMode:
@@ -108,27 +106,17 @@ class AppState:
         name = self.filename or "untitled.sfw"
         self.file_profile = resolve_file_profile(name)
 
-    def push_undo(self) -> None:
-        """Snapshot current buffer state onto the undo stack."""
-        snapshot = ([line for line in self.buffer], self.cursor_row, self.cursor_col)
-        self._undo_stack.append(snapshot)
-        if len(self._undo_stack) > self.UNDO_MAX:
-            self._undo_stack.pop(0)
+    def push_undo(self, kind: str = "edit") -> None:
+        """Start a new undo step before changing the buffer outside the editor."""
+        self.undo.begin(self, kind)
 
     def pop_undo(self) -> bool:
-        """Restore previous state from the undo stack. Returns True if performed."""
-        if not self._undo_stack:
-            return False
-        buf, row, col = self._undo_stack.pop()
-        self.buffer = buf
-        self.cursor_row = min(row, len(self.buffer) - 1)
-        self.cursor_col = min(col, len(self.buffer[self.cursor_row]))
-        self.modified = True
-        return True
+        """Undo the most recent step. Returns True if performed."""
+        return self.undo.undo(self)
 
     def clear_undo(self) -> None:
-        """Clear the undo stack (e.g. after creating a new document)."""
-        self._undo_stack.clear()
+        """Clear undo history (e.g. after loading or creating a document)."""
+        self.undo.clear()
 
     @property
     def bytes_free(self) -> int:

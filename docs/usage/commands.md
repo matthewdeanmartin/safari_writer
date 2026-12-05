@@ -23,11 +23,10 @@ Safari Writer is designed for fast, keyboard-driven editing.
 - **Ctrl + X / C / V** — Cut, Copy, and Paste.
 - **Backspace / Delete** — Delete characters or selections.
 - **Shift + Delete** — Delete from the cursor to the end of the line.
-- **Ctrl + Z** — Undo the last action.
+- **Ctrl + Z** — Undo. Typing is undone a word at a time.
+- **Ctrl + Y** — Redo.
 - **Ctrl + Shift + Delete** — Delete from the cursor to the end of the file.
-- **Ctrl + M** — Insert a paragraph mark / indent marker.
-
-On many terminals, **Ctrl + M** may arrive as **Enter**. If that happens, use the formatting UI instead of relying on the raw key chord.
+- **Alt + P** — Insert a paragraph mark / indent marker (¶).
 
 ## Search and Replace
 
@@ -44,11 +43,11 @@ These codes appear as visible markers in the editor.
 - **Ctrl + B** — Bold (← marker)
 - **Ctrl + U** — Underline (▄ marker)
 - **Ctrl + G** — Elongated (E marker)
-- **Ctrl + \[** — Superscript (↑ marker)
-- **Ctrl + \]** — Subscript (↓ marker)
+- **Alt + U** — Superscript (↑ marker)
+- **Alt + D** — Subscript (↓ marker)
 - **Ctrl + E** — Center (↔ marker)
 - **Ctrl + R** — Flush Right (→→ marker)
-- **Alt + M** — Insert a mail merge field marker (`@`).
+- **Alt + M** — Insert a mail merge field marker (shown as `@`). Typing `@` always inserts a plain `@`.
 
 ## Document Structure
 

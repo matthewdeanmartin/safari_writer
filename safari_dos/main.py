@@ -8,6 +8,7 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
+from safari_core.program_runner import decode_stdin_text, run_program_file
 from safari_dos.app import SafariDosApp
 from safari_dos.services import (
     copy_paths,
@@ -30,7 +31,6 @@ from safari_dos.services import (
     zip_paths,
 )
 from safari_dos.state import SafariDosExitRequest, SafariDosLaunchConfig, SafariDosState
-from safari_writer.program_runner import decode_stdin_text, run_program_file
 
 __all__ = ["build_parser", "main", "parse_args"]
 
@@ -424,7 +424,7 @@ def _launch_app(state: SafariDosState, launch_config: SafariDosLaunchConfig) -> 
     app = SafariDosApp(state=state, launch_config=launch_config)
     result = app.run()
     if isinstance(result, SafariDosExitRequest) and result.action == "open-in-writer":
-        from safari_writer.main import main as safari_writer_main
+        from safari_shell.cli import main as safari_writer_main
 
         if result.document_path is None:
             return 0
@@ -599,7 +599,7 @@ def main(argv: list[str] | None = None) -> int:
         if file_path.is_dir():
             raise IsADirectoryError(f"Not a file: {file_path}")
         record_recent_document(file_path)
-        from safari_writer.main import main as safari_writer_main
+        from safari_shell.cli import main as safari_writer_main
 
         return safari_writer_main(["tui", "edit", "--file", str(file_path)])
     if args.command == "run":

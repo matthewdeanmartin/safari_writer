@@ -1,9 +1,9 @@
 import pytest
 
+from safari_core.file_types import HighlightProfile
 from safari_writer.export_html import export_html
 from safari_writer.export_pdf import export_pdf
 from safari_writer.export_ps import export_postscript
-from safari_writer.file_types import HighlightProfile
 from safari_writer.screens.editor import CTRL_BOLD, CTRL_HEADING
 from safari_writer.screens.print_screen import _render_with_mail_merge
 from safari_writer.state import AppState, GlobalFormat
@@ -21,12 +21,11 @@ def test_markdown_ansi_preview():
         state.buffer, state.fmt, state.mail_merge_db, state.highlight_profile
     )
 
-    # Check if "Heading 1" is in the output (it should be rendered)
+    # The string API returns Rich markup: Rich's Markdown styling is kept.
     rendered_text = "\n".join(rendered)
     assert "Heading 1" in rendered_text
-    # Rich adds ANSI codes for bold/etc.
-    # Since we use force_terminal=True, they should be there.
-    assert "\x1b" in rendered_text
+    assert "[bold" in rendered_text
+    assert "\x1b" not in rendered_text  # raw ANSI codes are converted
 
 
 def test_markdown_export_html():

@@ -15,7 +15,7 @@ from safari_base.database import (
     _quote_identifier,
     list_tables,
 )
-from safari_writer.mail_merge_db import FieldDef
+from safari_core.mail_merge_db import FieldDef
 
 IDENTIFIER_CHARS = string.ascii_letters + string.digits + "_"
 IDENTIFIER_TEXT = st.text(alphabet=IDENTIFIER_CHARS, min_size=1, max_size=12).filter(

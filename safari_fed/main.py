@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     app = SafariFedApp(start_folder=args.folder, start_account=args.account)
     result = app.run()
     if isinstance(result, SafariFedExitRequest) and result.action == "open-in-writer":
-        from safari_writer.main import main as safari_writer_main
+        from safari_shell.cli import main as safari_writer_main
 
         if result.document_path is None:
             return 0

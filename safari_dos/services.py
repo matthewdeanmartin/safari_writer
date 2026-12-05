@@ -184,7 +184,7 @@ def set_protected(path: Path, protected: bool) -> None:
 
 def format_timestamp(value: datetime) -> str:
     """Render a timestamp using the user's locale format."""
-    from safari_writer.locale_info import format_datetime
+    from safari_core.locale_info import format_datetime
 
     return format_datetime(value, style="short")
 

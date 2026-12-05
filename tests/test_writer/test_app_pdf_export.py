@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from safari_writer.app import SafariWriterApp
+from safari_shell.app import SafariWriterApp
 from safari_writer.screens.file_ops import FilePromptScreen
 from safari_writer.state import AppState
 

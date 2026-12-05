@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from safari_writer.format_codec import expand_paragraph_marks
 from safari_writer.heading_numbering import next_heading_number
 from safari_writer.state import GlobalFormat
 
 if TYPE_CHECKING:
-    from safari_writer.mail_merge_db import MailMergeDB
+    from safari_core.mail_merge_db import MailMergeDB
 
-from safari_writer.screens.editor import (
+from safari_writer.editor.codes import (
     CTRL_BOLD,
     CTRL_CENTER,
     CTRL_CHAIN,
@@ -61,7 +62,7 @@ def export_markdown(
     """
     has_merge = any(CTRL_MERGE in line for line in buffer)
     if has_merge and db is not None and db.records:
-        from safari_writer.mail_merge_db import apply_mail_merge_to_buffer
+        from safari_core.mail_merge_db import apply_mail_merge_to_buffer
 
         parts: list[str] = []
         for rec_idx in range(len(db.records)):
@@ -79,6 +80,7 @@ def export_markdown(
 
 def _export_single(buffer: list[str], fmt: GlobalFormat) -> str:
     """Export a single copy of the document (no mail merge iteration)."""
+    buffer = expand_paragraph_marks(buffer)
     header_lines: list[str] = []
     footer_lines: list[str] = []
     body_lines: list[str] = []

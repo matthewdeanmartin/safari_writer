@@ -2,7 +2,7 @@
 """Pure-Python .po → .mo compiler.  No GNU gettext required.
 Usage:
     uv run python scripts/compile_mo.py
-Compiles every safari_writer/locales/*/LC_MESSAGES/safari_writer.po
+Compiles every safari_core/locales/*/LC_MESSAGES/safari_writer.po
 into the corresponding safari_writer.mo binary.
 """
 
@@ -122,7 +122,7 @@ def compile_po(po_path: Path, mo_path: Path) -> None:
 
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
-    locales_dir = root / "safari_writer" / "locales"
+    locales_dir = root / "safari_core" / "locales"
     po_files = sorted(locales_dir.glob("*/LC_MESSAGES/safari_writer.po"))
     if not po_files:
         print("No .po files found under safari_writer/locales/")

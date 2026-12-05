@@ -11,7 +11,7 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Label, ListItem, ListView, Static
 
-import safari_writer.locale_info as _locale_info
+import safari_core.locale_info as _locale_info
 from safari_writer.autosave import BackupMeta, delete_backup, list_backups
 
 

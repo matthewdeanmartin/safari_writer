@@ -1,3 +1,5 @@
+> **Status: NEEDS DESIGN** (since 2026-12-05). Do not write new Safari Base feature code until an analysis and design document has been reviewed by the maintainer. This file is input to that analysis, not an approved plan. See `spec/ROADMAP.md`.
+
 Below are **faithful ASCII-style recreations** of several common **dBASE III Plus screens** based on historical screenshots and documentation of the DOS interface. The program used a **text-mode interface with menu bars, status lines, and table views**, often driven by the **ASSIST menu system** introduced in dBASE III Plus. ([WinWorld][1])
 
 I’ve recreated multiple screens you can copy/paste, including:

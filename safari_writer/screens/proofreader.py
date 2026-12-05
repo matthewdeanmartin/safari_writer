@@ -10,7 +10,7 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Static
 
-import safari_writer.locale_info as _locale_info
+import safari_core.locale_info as _locale_info
 from safari_writer.proofing import check_word as _check_word
 from safari_writer.proofing import dict_lookup as _dict_lookup
 from safari_writer.proofing import extract_words as _extract_words
@@ -158,7 +158,7 @@ class ProofreaderScreen(Screen):
     # ------------------------------------------------------------------
 
     def _title_text(self) -> str:
-        from safari_writer.locale_info import LOCALE
+        from safari_core.locale_info import LOCALE
 
         lang = self._state.doc_language or LOCALE
         return _("*** SAFARI WRITER — PROOFREADER ***  [Dict: {lang}]").format(
@@ -219,7 +219,7 @@ class ProofreaderScreen(Screen):
     # ------------------------------------------------------------------
 
     def _enter_menu(self) -> None:
-        from safari_writer.locale_info import LOCALE
+        from safari_core.locale_info import LOCALE
 
         self._mode = MODE_MENU
         lang = self._state.doc_language or LOCALE
@@ -230,7 +230,7 @@ class ProofreaderScreen(Screen):
         )
 
     def _refresh_menu(self) -> None:
-        from safari_writer.locale_info import LOCALE
+        from safari_core.locale_info import LOCALE
 
         if self._mode != MODE_MENU:
             return

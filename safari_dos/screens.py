@@ -25,6 +25,13 @@ from textual.containers import Container
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Static
 
+from safari_core.program_runner import (
+    decode_stdin_text,
+    is_runnable_path,
+    path_may_need_stdin,
+    run_program_file,
+)
+from safari_core.screens.output_screen import OutputScreen
 from safari_dos.services import (
     CODE_EXTENSIONS,
     DirectoryEntry,
@@ -52,13 +59,6 @@ from safari_dos.services import (
     zip_paths,
 )
 from safari_dos.state import SafariDosState
-from safari_writer.program_runner import (
-    decode_stdin_text,
-    is_runnable_path,
-    path_may_need_stdin,
-    run_program_file,
-)
-from safari_writer.screens.output_screen import OutputScreen
 
 __all__ = [
     "ConfirmScreen",

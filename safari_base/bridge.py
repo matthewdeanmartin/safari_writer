@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from safari_base.database import BaseSession
-    from safari_writer.mail_merge_db import FieldDef, MailMergeDB
+    from safari_core.mail_merge_db import FieldDef, MailMergeDB
 
 __all__ = [
     "mail_merge_to_session",
@@ -71,7 +71,7 @@ def session_to_mail_merge(
     from the SQLite table are used directly.
     """
     from safari_base.database import DEFAULT_ADDRESS_SCHEMA
-    from safari_writer.mail_merge_db import FieldDef, MailMergeDB
+    from safari_core.mail_merge_db import FieldDef, MailMergeDB
 
     columns = session.current_columns()
     schema = _schema_for_columns(columns, DEFAULT_ADDRESS_SCHEMA)

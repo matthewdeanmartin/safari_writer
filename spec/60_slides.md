@@ -1,3 +1,5 @@
+> **Status: FROZEN** (since 2026-12-05). This module is kept, not abandoned, but it is not evolving during the current epic. Only mechanical changes needed to keep it building and passing tests are allowed. See `spec/ROADMAP.md`.
+
 Below is a **compact but complete specification** for a **Markdown-based slide format for human-written presentations**. It assumes a Markdown renderer already exists and this spec defines **additional semantics and directives** for slide layout and presentation behavior.
 
 The design goal is:
