@@ -84,7 +84,7 @@ def _repl(interp: Interpreter) -> int:
     while True:
         try:
             line = input(". ")
-        except (EOFError, KeyboardInterrupt):
+        except EOFError, KeyboardInterrupt:
             print()
             break
         if not line.strip():

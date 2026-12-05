@@ -60,7 +60,8 @@ _COL2_DEFS = [
 # Column 3: Tools
 _COL3_DEFS = [
     ("O", "Open Safari DOS", "safari_dos"),
-    ("B", "Base (Address Book)", "safari_base"),
+    ("B", "Base (dBase III Plus)", "safari_base"),
+    ("Y", "Safari File (Your Contacts)", "safari_file"),
     ("H", "Help Chat", "safari_chat"),
     ("N", "Net Safari Fed", "safari_fed"),
     ("J", "Slide Projector", "safari_slides"),
@@ -207,7 +208,10 @@ class MainMenuScreen(Screen):
         Binding("f", "menu_action('new_folder')", "New Folder", show=False),
         Binding("q", "menu_action('quit')", "Quit", show=False),
         Binding("o", "menu_action('safari_dos')", "Open Safari DOS", show=False),
-        Binding("b", "menu_action('safari_base')", "Base (Address Book)", show=False),
+        Binding("b", "menu_action('safari_base')", "Base (dBase III Plus)", show=False),
+        Binding(
+            "y", "menu_action('safari_file')", "Safari File (Your Contacts)", show=False
+        ),
         Binding("h", "menu_action('safari_chat')", "Help Chat", show=False),
         Binding("n", "menu_action('safari_fed')", "Open Safari Fed", show=False),
         Binding("j", "menu_action('safari_slides')", "Slide Projector", show=False),

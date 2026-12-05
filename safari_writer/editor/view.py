@@ -346,15 +346,14 @@ class EditorArea(ScrollView, can_focus=True):
         assert self._laid_out_lines is not None
         self._laid_out_lines[lo:hi_before] = new_lines
         # A shrinking line can leave the width a little too large; harmless.
-        self._max_width = max(
-            [self._max_width, *(lay.width for lay in new_layouts)]
-        )
+        self._max_width = max([self._max_width, *(lay.width for lay in new_layouts)])
         self._update_virtual_size(wrap)
 
     def _splice_fmt_start(
         self, lo: int, hi_before: int, old_lines: list[str], new_lines: list[str]
     ) -> None:
         """Update formatting state for a changed window; full pass only if needed."""
+
         def combined(lines: list[str]) -> tuple[bool, ...]:
             return _toggle_parity("".join(lines))
 
@@ -509,9 +508,7 @@ class EditorArea(ScrollView, can_focus=True):
             seg.text for seg in self._row_segments(line_no, row_index, Style())
         )
 
-    def _row_segments(
-        self, line_no: int, row_index: int, base: Style
-    ) -> list[Segment]:
+    def _row_segments(self, line_no: int, row_index: int, base: Style) -> list[Segment]:
         s = self.state
         lay = self._layouts[line_no]
         row = lay.rows[row_index]

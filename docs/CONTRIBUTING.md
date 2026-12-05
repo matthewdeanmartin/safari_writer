@@ -212,7 +212,7 @@ safari_core/            # 1. shared: themes, i18n + locales, file types, mail-me
                         #    program runner, slide detection, shared screens, bundled macros
 safari_writer/          # 2. modules: the word processor (editor/, screens/, exporters, ...)
 safari_dos/             #    the file manager
-safari_base/            #    the database (needs design; see spec/ROADMAP.md)
+safari_base/            #    dBase III tables: admin screen (admin/), Safari File (file/), lang/
 safari_chat/ ...        #    frozen modules
 safari_shell/           # 3. the suite: main app and menu hub (app.py), CLI (cli.py), splash
 tests/                  # unit tests, one folder per module

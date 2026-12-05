@@ -192,7 +192,13 @@ def expand_paragraph_marks(buffer: list[str]) -> list[str]:
     return out
 
 
-_TOGGLE_CODES = ("\x01", "\x02", "\x05", "\x06", "\x07")  # bold, underline, elongate, super, sub
+_TOGGLE_CODES = (
+    "\x01",
+    "\x02",
+    "\x05",
+    "\x06",
+    "\x07",
+)  # bold, underline, elongate, super, sub
 _ALIGN_CODES = ("\x03", "\x04")  # center, flush right
 _PAGE_EJECT = "\x15"
 
@@ -239,7 +245,7 @@ def wrap_for_print(buffer: list[str], width: int, para_indent: int = 0) -> list[
         is_para = line.startswith(PARA_MARK)
         body = line[1:] if is_para else line
         align = body[0] if body[:1] in _ALIGN_CODES else ""
-        body = body[len(align):]
+        body = body[len(align) :]
         first_width = width - (para_indent if is_para else 0)
         if _visible_len(body) <= first_width:
             out.append(line)

@@ -118,7 +118,7 @@ def _load_meta(meta_path: Path) -> BackupMeta | None:
         bt_raw = data.get("backup_time", "")
         try:
             bt = datetime.fromisoformat(bt_raw)
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             bt = datetime.fromtimestamp(sfw_path.stat().st_mtime)
         return BackupMeta(
             path=sfw_path,
@@ -126,7 +126,7 @@ def _load_meta(meta_path: Path) -> BackupMeta | None:
             backup_time=bt,
             slug=data.get("slug", sfw_path.stem),
         )
-    except (OSError, json.JSONDecodeError, KeyError):
+    except OSError, json.JSONDecodeError, KeyError:
         return None
 
 

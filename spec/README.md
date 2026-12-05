@@ -37,8 +37,8 @@ Recurring procedures (upgrades, releases, audits) are in [`ops/`](../ops/README.
 | [10_file_type_awareness.md](10_file_type_awareness.md) | File types, syntax highlighting | Active |
 | [13_safari_dos_preview_and_archives.md](13_safari_dos_preview_and_archives.md) | DOS preview and archives | Active |
 | [16_internationalization.md](16_internationalization.md) | i18n | Active |
-| [12_safari_base.md](12_safari_base.md), [12_b_safari_base_screens.md](12_b_safari_base_screens.md), [12_c_safari_base_gap_analysis.md](12_c_safari_base_gap_analysis.md) | Safari Base (dBASE-style database) | **Needs design** |
-| [18_safari_base_language.md](18_safari_base_language.md) | Safari Base language interpreter | **Needs design** (interpreter exists; its place in the product is undecided) |
+| [12_safari_base.md](12_safari_base.md), [12_b_safari_base_screens.md](12_b_safari_base_screens.md), [12_c_safari_base_gap_analysis.md](12_c_safari_base_gap_analysis.md) | Safari Base (admin) and Safari File (card file) over `.dbf` tables | Active (Epic 2; sprints 04-06 supersede these where they differ) |
+| [18_safari_base_language.md](18_safari_base_language.md) | Safari Base language interpreter | Active as the admin command line; `.prg` programs out of scope for now |
 | [11_ai_chat.md](11_ai_chat.md) | Safari Chat | Frozen |
 | [14_safari_fed.md](14_safari_fed.md), [90_rss_reader.md](90_rss_reader.md) | Safari Fed (Mastodon, feeds) | Frozen |
 | [15_safari_basic.md](15_safari_basic.md), [19_basic_gets_functions.md](19_basic_gets_functions.md) | Safari BASIC and REPL | Frozen |

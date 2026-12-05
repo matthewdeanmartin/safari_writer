@@ -615,6 +615,10 @@ class Interpreter:
         return CommandResult(message="Not found")
 
     def _exec_create_table(self, stmt: CreateTableStmt) -> CommandResult:
+        if not stmt.columns:
+            raise DBaseError(
+                "CREATE needs fields: CREATE TABLE name (FIELD1 C(20), FIELD2 N(5,0), ...)"
+            )
         path = self.env.resolve_dbf_path(stmt.table)
         if Path(path).exists():
             raise DBaseError(f"Table already exists: {path}")
@@ -687,12 +691,48 @@ class Interpreter:
 
     def _exec_list(self, stmt: ListStmt) -> CommandResult:
         wa = self.env.require_work_area()
-        fields = stmt.fields or wa.field_names()
+        info = {
+            name.upper(): (type_char, width)
+            for name, type_char, width, _ in wa.field_info()
+        }
+        fields = [f.upper() for f in stmt.fields] or wa.field_names()
+        unknown = [f for f in fields if f not in info]
+        if unknown:
+            raise DBaseError(f"Variable not found: {unknown[0]}")
 
-        # Header
-        header = " | ".join(f"{f:<12}" for f in fields)
-        self.env.emit(header)
-        self.env.emit("-" * len(header))
+        def width(name: str) -> int:
+            type_char, field_width = info[name]
+            if type_char == "M":
+                return max(len(name), 4)
+            return max(len(name), min(field_width, 30))
+
+        widths = [width(f) for f in fields]
+        if stmt.scope == "CURRENT" and wa.eof:
+            return CommandResult(message="End of file")
+        self.env.emit(
+            "Record#  "
+            + " ".join(f"{f:<{w}}" for f, w in zip(fields, widths, strict=True))
+        )
+
+        def emit_current() -> None:
+            values = []
+            for name, w in zip(fields, widths, strict=True):
+                value = wa.get_field(name)
+                if info[name][0] == "M":
+                    text = "Memo" if value else "memo"
+                elif value is None:
+                    text = ""
+                elif isinstance(value, float) and value.is_integer():
+                    text = str(int(value))
+                else:
+                    text = str(value).rstrip()
+                values.append(f"{text[:w]:<{w}}")
+            marker = "*" if wa.is_deleted() else " "
+            self.env.emit(f"{wa.recno:>7}{marker} " + " ".join(values))
+
+        if stmt.scope == "CURRENT":
+            emit_current()
+            return CommandResult(message=f"Record {wa.recno}", rows_affected=1)
 
         count = 0
         wa.go_top()
@@ -705,16 +745,9 @@ class Interpreter:
             ):
                 wa.skip(1)
                 continue
-            values = []
-            for f in fields:
-                val = wa.get_field(f)
-                values.append(f"{val!s:<12}")
-            deleted_marker = "*" if wa.is_deleted() else " "
-            self.env.emit(f"{wa.recno:>4}{deleted_marker}| " + " | ".join(values))
+            emit_current()
             count += 1
             wa.skip(1)
-
-        self.env.emit(f"\n{count} records listed")
         return CommandResult(message=f"{count} records listed", rows_affected=count)
 
     def _exec_display_structure(self, stmt: DisplayStructureStmt) -> CommandResult:

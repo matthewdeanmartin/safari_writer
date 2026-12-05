@@ -1,0 +1,10 @@
+First Name,Middle Name,Last Name,Phonetic First Name,Phonetic Middle Name,Phonetic Last Name,Name Prefix,Name Suffix,Nickname,File As,Organization Name,Organization Title,Organization Department,Birthday,Notes,Photo,Labels,E-mail 1 - Label,E-mail 1 - Value,E-mail 2 - Label,E-mail 2 - Value,E-mail 3 - Label,E-mail 3 - Value,E-mail 4 - Label,E-mail 4 - Value,E-mail 5 - Label,E-mail 5 - Value,Phone 1 - Label,Phone 1 - Value,Phone 2 - Label,Phone 2 - Value,Phone 3 - Label,Phone 3 - Value,Address 1 - Label,Address 1 - Formatted,Address 1 - Street,Address 1 - City,Address 1 - PO Box,Address 1 - Region,Address 1 - Postal Code,Address 1 - Country,Address 1 - Extended Address,Address 2 - Label,Address 2 - Formatted,Address 2 - Street,Address 2 - City,Address 2 - PO Box,Address 2 - Region,Address 2 - Postal Code,Address 2 - Country,Address 2 - Extended Address,Website 1 - Label,Website 1 - Value,Website 2 - Label,Website 2 - Value
+Ada,,Lovelace,,,,,,,,Analytical Engines,,,1815-12-10,,,* myContacts,Work,ada@example.com,,,,,,,,,Mobile,+44 20 7946 0001,,,,,Home,"12 St James's Square
+London SW1Y 4JH
+UK",12 St James's Square,London,,,SW1Y 4JH,UK,,,,,,,,,,,,,,
+Zoë,,Müller,,,,,,,,,,,--03-14,"Met at the conference.
+Likes chess.",,* myContacts ::: Family ::: Book club,Home,zoe@example.org ::: zoe.m@example.net,Work,zmueller@example.com,,,,,,,Mobile,555-0101 ::: 555-0102 ::: 555-0103,,,,,,,,,,,,,,Work,"1 Main St
+Springfield",,,,,,,,Blog,https://example.org/zoe,,
+Иван,,Petrov,,,,,,Vanya,,A company name that is far too long to fit the forty character field,,,,,,* myContacts,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,Acme Plumbing,,,,,,* myContacts,,,,,,,,,,,Work,555-0199,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

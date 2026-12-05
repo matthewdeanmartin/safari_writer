@@ -13,10 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New keys for codes that terminals swallowed: paragraph mark is Alt+P (was Ctrl+M), superscript Alt+U (was Ctrl+[), subscript Alt+D (was Ctrl+]). Typing @ now always types @ in .sfw documents too; use Alt+M for a mail-merge field.
 - Requires Python 3.15. Older Python versions are no longer supported.
 - The editor status bar shows the real Caps Lock state on Windows (Uppercase/Lowercase), and no Caps label on systems where the terminal can't report it. The Caps Lock key binding, which terminals never send, is removed.
+- Safari Base (main menu B, or safari-base) is rebuilt as a dBase III Plus-style admin tool over .dbf tables: a command line (USE, LIST, DISPLAY, GO, REPLACE, ...), the ASSIST menus (F2), full-screen BROWSE, APPEND and EDIT. Arrow keys always do one thing, and Esc never quits (QUIT does).
 
 ### Added
 - Python 3.15 support.
 - Click in the editor to move the cursor.
+- safari-base import-contacts: import a Google Contacts CSV export into a dBase III table (contacts.dbf in ~/.safari/base). Details that don't fit a field are kept in an 'Other details' note.
+- Safari File (main menu Y, or safari-base file): a simple card file for your contacts. Type to find, Enter to open a contact, edit fields in place, Ins to add, Del to delete, F9 to import a Google Contacts CSV.
 
 ### Fixed
 - Typing a backslash (for example a Windows path) no longer crashes the editor when the cursor sits right after it.
@@ -34,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Full justification (Global Format J=1) now justifies text in the print preview.
 - PDF and PostScript export wrap paragraphs to the margins (long paragraphs ran off the page after the editor switched to on-screen wrapping); bold and other formatting carry across the line breaks.
 - python -m safari_base, python -m safari_fed and python -m safari_view now start their apps, like the other Safari modules.
+- Safari Base commands: GO / GOTO work, DISPLAY shows only the current record, LIST accepts a plain field list (LIST NAME, CITY), LIST STRUCTURE shows the structure, and CREATE without fields explains the syntax instead of crashing.
+
+### Removed
+- Safari Base no longer uses SQLite or opens Writer's mail-merge data; it works on .dbf tables in ~/.safari/base. (Mail merge reading .dbf tables is planned.)
 
 ## [0.1.5] - 2026-03-14
 ### Fixed

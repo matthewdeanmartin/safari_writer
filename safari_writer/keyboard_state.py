@@ -26,6 +26,6 @@ def caps_lock_on() -> bool | None:
 
         windll = getattr(ctypes, "windll")  # noqa: B009 - only exists on Windows
         state = windll.user32.GetKeyState(_VK_CAPITAL)
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         return None
     return bool(state & 1)

@@ -46,11 +46,30 @@ Safari Chat, Fed (plus feed reader), Reader, View, Slides, ASM, REPL and BASIC a
 
 Frozen means: allowed are only mechanical changes needed to keep them building and passing tests (mainly import updates in sprint 03). No new features, no refactors beyond that. Their ideas are preserved in their specs and in the parking lot below.
 
+## Epic 2: Safari Base on dBASE files, with two front ends (done 2026-12-05)
+
+Decided with the maintainer 2026-12-05 (business analysis in conversation):
+
+- The current Base screen is an **admin tool** (like SSMS for SQL Server). It stays, rebuilt as a faithful **dBase III Plus** command line + ASSIST + full-screen BROWSE/APPEND/EDIT.
+- End users get **Safari File**, an AppleWorks/PFS-style card file: a list of records and a one-record form. Learnable in minutes.
+- Both are separate entries on the main menu, over the **same `.dbf` files**. SQLite storage goes away.
+- Main use case: **import a Google Contacts CSV export and make occasional edits.** One-time import; no sync.
+- **Pre-UTF-8, on purpose:** dBase III files with the Windows Western character set (cp1252). Characters that don't fit are replaced and reported on import. Field names are at most 10 characters (dBase III).
+- Out of scope for now: printing/reports, `.prg` programs (the interpreter keeps working, but no new work), sync.
+- Speed matters: live within 1980 UI constraints so everything is instant.
+
+| Sprint | Title | Status |
+|---|---|---|
+| [04](sprints/sprint_04_dbf_tables_and_import.md) | `.dbf` table layer + Google Contacts import | Done (2026-12-05) |
+| [05](sprints/sprint_05_safari_file.md) | Safari File: the AppleWorks-style card file | Done (2026-12-05) |
+| [06](sprints/sprint_06_base_admin_dbase3.md) | Safari Base admin rebuilt as dBase III Plus; SQLite removed | Done (2026-12-05) |
+
 ## Next epics (not yet planned in detail)
 
-- **Epic 2: Safari Base (dBASE-style database). Needs analysis and design first.** `safari_base` and the `safari_base/lang` interpreter exist, but how the database should work as a product (and with Writer's mail merge) is undecided. The first sprint of this epic is an analysis and design document for the maintainer to review; no feature code before that. Inputs: `spec/12_safari_base.md`, `12_b_safari_base_screens.md`, `12_c_safari_base_gap_analysis.md`, `18_safari_base_language.md`.
-- **Epic 3: Safari DOS polish.** Conflict resolution, progress screens, search, and the bugs in `BACKLOG.md`. See the "Open items" section of `spec/09_safari_dos.md`.
+- **Writer mail merge reads `.dbf` tables** (e.g. use `contacts.dbf` as the address source). Maintainer: yes, but not now.
+- **Safari DOS polish.** Conflict resolution, progress screens, search, and the bugs in `BACKLOG.md`. See the "Open items" section of `spec/09_safari_dos.md`.
 - **Later: thaw frozen modules one at a time**, each against the stable `safari_core` from sprint 03.
+- **Possibly later:** `.prg` programs in Safari Base, CSV export from Safari File, re-import with merge.
 
 ## Parking lot (ideas preserved from the old roadmap and IDEAS.md)
 

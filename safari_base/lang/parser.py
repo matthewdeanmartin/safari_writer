@@ -809,30 +809,42 @@ class Parser:
         self._skip_to_eol()
         return InsertStmt(table=table, fields=fields, values=values, line=line)
 
-    def _parse_list(self, line: int) -> ListStmt:
-        self._advance()  # consume LIST
+    def _parse_list(self, line: int) -> Stmt:
+        return self._parse_list_like(line, default_scope="ALL")
+
+    def _parse_list_like(self, line: int, default_scope: str) -> Stmt:
+        """LIST / DISPLAY [STRUCTURE] [ALL] [[FIELDS] f1, f2 ...] [FOR cond].
+
+        LIST covers all records; DISPLAY only the current one unless ALL or FOR
+        is given (dBase III Plus behaviour).
+        """
+        self._advance()  # consume LIST / DISPLAY
+        if self._match_keyword("STRUCTURE"):
+            self._skip_to_eol()
+            return DisplayStructureStmt(line=line)
         fields: list[str] = []
-        scope = ""
+        scope = default_scope
         condition = None
         if self._match_keyword("ALL"):
             scope = "ALL"
-        if self._match_keyword("FIELDS"):
+        self._match_keyword("FIELDS")
+        if self._peek().type in (TokenType.IDENT, TokenType.STRING) or (
+            self._peek().type == TokenType.KEYWORD
+            and self._peek().value.upper() not in ("FOR", "ALL", "WHILE")
+        ):
             fields.append(self._read_ident_or_string())
             while self._match_type(TokenType.COMMA):
                 fields.append(self._read_ident_or_string())
+        if self._match_keyword("ALL"):
+            scope = "ALL"
         if self._match_keyword("FOR"):
             condition = self._parse_expr()
+            scope = "ALL"
         self._skip_to_eol()
         return ListStmt(fields=fields, scope=scope, condition=condition, line=line)
 
     def _parse_display(self, line: int) -> Stmt:
-        self._advance()  # consume DISPLAY
-        if self._match_keyword("STRUCTURE"):
-            self._skip_to_eol()
-            return DisplayStructureStmt(line=line)
-        # Generic DISPLAY — treat like LIST for now
-        self._skip_to_eol()
-        return ListStmt(line=line)
+        return self._parse_list_like(line, default_scope="CURRENT")
 
     def _parse_count(self, line: int) -> CountStmt:
         self._advance()  # consume COUNT

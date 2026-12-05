@@ -11,7 +11,8 @@ Only the **active** modules need the full pass (see the status table in [spec/RE
 ## Help, docs and strings
 
 - [ ] [help_sync.md](help_sync.md) for each changed area: F1 help, menu text, `README.md`.
-- [ ] [i18n_audit.md](i18n_audit.md): new strings are in every `.po` catalog, `make locale` was run, help text is translated.
+- [ ] [translations.md](translations.md): `scripts/i18n_report.py` exits 0 (every catalog complete), `make locale` was run.
+- [ ] [i18n_audit.md](i18n_audit.md): i18n wiring still sound (new screens use the `_()` helper, help text translated).
 - [ ] [shortcut_audit.md](shortcut_audit.md): no clashes with Textual or terminal keys (e.g. Ctrl+P, Ctrl+M, Ctrl+[).
 - [ ] CLI options match the code for each module (`--help` output vs `spec/08_cli_interface.md`).
 - [ ] `docs/` updated for anything users will notice.

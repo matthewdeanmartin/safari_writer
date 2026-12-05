@@ -451,8 +451,7 @@ def _render_with_mail_merge(
 ) -> list[str]:
     """Like ``render_preview_lines`` but returns Rich markup strings."""
     return [
-        line.markup
-        for line in render_preview_lines(buffer, fmt, db, highlight_profile)
+        line.markup for line in render_preview_lines(buffer, fmt, db, highlight_profile)
     ]
 
 
@@ -476,8 +475,7 @@ def _render_markdown_text(buffer: list[str], fmt: GlobalFormat) -> list[Text]:
     with console.capture() as capture:
         console.print(Markdown("\n".join(buffer)))
     lines = [
-        Text(" " * left) + Text.from_ansi(line)
-        for line in capture.get().splitlines()
+        Text(" " * left) + Text.from_ansi(line) for line in capture.get().splitlines()
     ]
     # Markdown files have no AtariWriter headers/footers, but still paginate.
     return _paginate(lines, fmt, "", "")

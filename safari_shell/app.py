@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import os
 from pathlib import Path
-from typing import Any
 
 from textual.app import App, ScreenStackError
 
@@ -249,6 +248,8 @@ class SafariWriterApp(App):
             self._action_index_external_via_safari_dos()
         elif action == "safari_base":
             self._action_safari_base()
+        elif action == "safari_file":
+            self._action_safari_file()
         elif action == "safari_dos":
             self._action_safari_dos()
         elif action == "safari_chat":
@@ -811,7 +812,7 @@ class SafariWriterApp(App):
         If the active screen is a sub-app screen (Chat, DOS), return to the
         menu instead of exiting the whole app.
         """
-        from safari_base.screen import SafariBaseScreen
+        from safari_base.admin.screen import BaseAdminScreen
 
         if isinstance(self.screen, SafariChatMainScreen):
             self.quit_chat()
@@ -828,7 +829,7 @@ class SafariWriterApp(App):
         if isinstance(self.screen, (SafariDosMainMenuScreen, SafariDosBrowserScreen)):
             self.quit_dos()
             return
-        if isinstance(self.screen, SafariBaseScreen):
+        if isinstance(self.screen, BaseAdminScreen):
             self.quit_base()
             return
         self._action_quit()
@@ -869,7 +870,7 @@ class SafariWriterApp(App):
         self.pop_screen()
 
     def quit_base(self) -> None:
-        """Called by SafariBaseScreen to return to the writer menu."""
+        """Return from Safari Base to the main menu."""
         self.pop_screen()
 
     def _action_safari_reader(self) -> None:
@@ -1048,33 +1049,16 @@ class SafariWriterApp(App):
         self.set_message(message)
 
     def _action_safari_base(self) -> None:
-        """Open Safari Base with the current mail-merge data."""
-        from safari_base.bridge import mail_merge_to_session
-        from safari_base.database import ensure_database as ensure_base_database
-        from safari_base.screen import SafariBaseScreen
+        """Open Safari Base (dBase III Plus-style admin) in the Safari data folder."""
+        from safari_base.admin.screen import BaseAdminScreen
 
-        merge_db = self.state.mail_merge_db
-        if merge_db is not None:
-            session = mail_merge_to_session(merge_db)
-        else:
-            session = ensure_base_database()
-        self._base_session: Any = session
-        self._base_original_merge = merge_db
-        self.push_screen(
-            SafariBaseScreen(session),
-            callback=self._on_safari_base_dismiss,
-        )
+        self.push_screen(BaseAdminScreen())
 
-    def _on_safari_base_dismiss(self, _result: object) -> None:
-        """Sync Safari Base edits back to mail-merge state on dismiss."""
-        from safari_base.bridge import session_to_mail_merge
+    def _action_safari_file(self) -> None:
+        """Open Safari File (the card file) on contacts.dbf in the data folder."""
+        from safari_base.file.screens import FileListScreen
 
-        session = getattr(self, "_base_session", None)
-        original = getattr(self, "_base_original_merge", None)
-        if session is not None:
-            self.state.mail_merge_db = session_to_mail_merge(session, original)
-        self._base_session = None
-        self._base_original_merge = None
+        self.push_screen(FileListScreen())
 
     def _action_safari_dos(self) -> None:
         if self._last_safari_dos_path.exists():

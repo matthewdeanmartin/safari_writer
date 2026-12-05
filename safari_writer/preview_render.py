@@ -131,9 +131,7 @@ def render_inline(
     return out, fmt_state
 
 
-def _wrap(
-    text: Text, width: int, align: str, console: Console
-) -> list[Text]:
+def _wrap(text: Text, width: int, align: str, console: Console) -> list[Text]:
     """Wrap ``text`` to ``width`` cells and align it (left/center/right/full)."""
     if not text.plain.strip():
         return [Text()]
@@ -263,5 +261,7 @@ def _paginate(
         output.extend(Text() for _ in range(bottom_margin - 1))
         if page_idx < len(pages) - 1:
             rule_width = max(fmt.right_margin, 40)
-            output.append(Text(f"{PAGE_RULE_CHAR * rule_width}  Page {pn}", style="dim"))
+            output.append(
+                Text(f"{PAGE_RULE_CHAR * rule_width}  Page {pn}", style="dim")
+            )
     return output

@@ -1,4 +1,4 @@
-> **Status: NEEDS DESIGN** (since 2026-12-05). Do not write new Safari Base feature code until an analysis and design document has been reviewed by the maintainer. This file is input to that analysis, not an approved plan. See `spec/ROADMAP.md`.
+> **Status: ACTIVE, partly superseded** (2026-12-05). The agreed direction is Epic 2 in `spec/ROADMAP.md` and sprints 04-06: `.dbf` tables only (no SQLite), a dBase III Plus-style admin screen, and Safari File for end users. Read this file as the original wish list; where it disagrees with the roadmap or sprints, they win. `.prg` programs are out of scope for now.
 
 This specification defines the functional requirements and architectural design for **Project Safari Base**, a modern, clean-room reimplementation of the dBASE III Plus environment. The goal is to provide a historically accurate User Interface (TUI) and command language compatibility while leveraging a modern SQLite backend.
 

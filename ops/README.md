@@ -17,7 +17,8 @@ Rules for this folder:
 | [performance_check.md](performance_check.md) | After editor changes, Textual upgrades, or reports of lag |
 | [help_sync.md](help_sync.md) | After a feature, shortcut, screen or command changes |
 | [shortcut_audit.md](shortcut_audit.md) | After adding or changing key bindings, and before release |
-| [i18n_audit.md](i18n_audit.md) | After adding user-facing strings, and before release |
+| [translations.md](translations.md) | After user-visible text changes: bring every catalog up to date (routine; suitable for a smaller model) |
+| [i18n_audit.md](i18n_audit.md) | Before release: check how i18n is wired (architecture audit) |
 
 Where other things live:
 
