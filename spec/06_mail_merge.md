@@ -97,3 +97,11 @@ The core value of the Mail Merge module is its integration with the standard tex
 ______________________________________________________________________
 
 This concludes the feature specifications mapping the classic AtariWriter 80 capabilities to the modern UI-compatible Safari Writer. Let me know if you need to detail any specific edge cases, error handling, or further shortcut mapping!
+
+---
+
+## As-built notes
+
+- **dBase tables as the data source** (2026-12-05, Epic 2 follow-up): main menu **D  Use dBase Table** picks a `.dbf` table from the Safari data folder (e.g. `contacts.dbf` imported in Safari File). `L Load File` and the CLI's `--merge-db` also accept a `.dbf` path. Every non-memo field becomes a merge field in table order (`@1` = first field); the screen lists the codes. Deleted records are left out. The 15-field / 20-character / 255-record limits apply only to hand-entered databases.
+- Table-backed data is **read-only** in Mail Merge (Create, New, Edit, Append, Save and Format refuse with a hint): its home is the table, edited in Safari File. Subsets and printing work as usual. Code: `safari_core/mail_merge_db.py` (`mail_merge_from_dbf`), `safari_writer/screens/mail_merge.py`.
+

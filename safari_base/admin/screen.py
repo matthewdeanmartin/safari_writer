@@ -29,12 +29,12 @@ from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Static
 
-from safari_base.dbf_table import CODEPAGE, Field, coerce_value, data_dir
 from safari_base.file.screens import MemoScreen, YesNoScreen
 from safari_base.lang.dbf_adapter import TableHandle
 from safari_base.lang.environment import Environment
 from safari_base.lang.errors import DBaseError
 from safari_base.lang.interpreter import Interpreter
+from safari_core.dbf_table import CODEPAGE, Field, coerce_value, data_dir
 
 __all__ = ["ASSIST_MENUS", "BaseAdminScreen"]
 

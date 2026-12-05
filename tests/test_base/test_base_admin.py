@@ -13,11 +13,11 @@ from textual.widgets import Static
 from safari_base.admin.screen import ASSIST, BROWSE, COMMAND, FORM, BaseAdminScreen
 from safari_base.app import SafariBaseApp
 from safari_base.contacts_import import import_google_contacts
-from safari_base.dbf_table import DbfTable
 from safari_base.file.screens import YesNoScreen
 from safari_base.lang.environment import Environment
 from safari_base.lang.interpreter import Interpreter
 from safari_base.main import _resolve_target
+from safari_core.dbf_table import DbfTable
 
 SAMPLE = Path(__file__).parent / "fixtures" / "google_contacts_sample.csv"
 

@@ -63,15 +63,49 @@ Decided with the maintainer 2026-12-05 (business analysis in conversation):
 | [04](sprints/sprint_04_dbf_tables_and_import.md) | `.dbf` table layer + Google Contacts import | Done (2026-12-05) |
 | [05](sprints/sprint_05_safari_file.md) | Safari File: the AppleWorks-style card file | Done (2026-12-05) |
 | [06](sprints/sprint_06_base_admin_dbase3.md) | Safari Base admin rebuilt as dBase III Plus; SQLite removed | Done (2026-12-05) |
+| [07](sprints/sprint_07_mail_merge_dbf.md) | Writer mail merge reads `.dbf` tables (follow-up) | Done (2026-12-05) |
 
-## Next epics (not yet planned in detail)
+## Direction after Epic 2 (decided 2026-12-05)
 
-- **Writer mail merge reads `.dbf` tables** (e.g. use `contacts.dbf` as the address source). Maintainer: yes, but not now.
-- **Safari DOS polish.** Conflict resolution, progress screens, search, and the bugs in `BACKLOG.md`. See the "Open items" section of `spec/09_safari_dos.md`.
-- **Later: thaw frozen modules one at a time**, each against the stable `safari_core` from sprint 03.
-- **Possibly later:** `.prg` programs in Safari Base, CSV export from Safari File, re-import with merge.
+The maintainer's real use today: **Mastodon ~80%** of recreational computer time, **writing ~18%**, **long reading ~2%** (and wants that to grow). So the suite earns daily use through the internet and reading, not through more writing features. Programming (BASIC, ASM, Base `.prg`) stays as a joy feature, not a priority.
+
+- **Desktop only.** The web version (`web/`) is a showcase ("look what you're missing if you don't install it"), not a target for feature parity.
+- **Text first.** A terminal shows text; images, video and web apps are out of scope. Media appear as descriptions (alt text) and links.
+- **Calm.** No algorithmic feed. Manual refresh by default; the app should help reading less but better, not more.
+
+## Epic 3: Safari Fed as a daily Mastodon driver
+
+Thaws **Safari Fed** (Mastodon part). Goal: the maintainer can use Fed instead of the web/phone client for most daily reading and posting.
+
+Today (inventory 2026-12-05): sync fetches only the last 20 home posts, 20 bookmarks and 20 notifications (mentions only shown); no paging or "where was I"; no threads, profiles or search; favourite/boost/bookmark exist; composing goes through Writer; multiple accounts via `.env` (`MASTODON_ID_*`).
+
+| Sprint | Title | Status |
+|---|---|---|
+| [08](sprints/sprint_08_fed_thaw_and_health.md) | Thaw Fed: health, house rules, a real test harness | Not started |
+| [09](sprints/sprint_09_fed_timeline.md) | A timeline you can live in: catch up from where you left off | Not started |
+| [10](sprints/sprint_10_fed_conversations.md) | Conversations: threads, replies, profiles, search | Not started |
+| [11](sprints/sprint_11_fed_calm.md) | Calm: filters, mutes, digest, reading limits | Not started (optional; maintainer to confirm) |
+
+## Epic 4: Reading, long form
+
+Thaws **Safari Reader** and Fed's **feed reader**. Goal: discovering and reading public-domain books and long-form articles is pleasant enough to make "long reading" go up. (Most of the maintainer's own library is Kindle/DRM and stays out of reach.)
+
+| Sprint | Title | Status |
+|---|---|---|
+| [12](sprints/sprint_12_reader_books.md) | Public-domain books: Standard Ebooks + Gutenberg discovery, EPUB | Not started |
+| [13](sprints/sprint_13_feeds_revival.md) | Feeds revival: clean articles, a long-form starter list, save to library | Not started |
+| [14](sprints/sprint_14_llm_sifting.md) | LLM sifting (opt-in): rank and summarize what's new | Not started (maintainer to confirm) |
+
+## Later / ideas (not planned)
+
+- **Safari DOS polish.** Conflict resolution, progress screens, search, and the bugs in `BACKLOG.md` (see "Open items" in `spec/09_safari_dos.md`).
+- **Thaw other frozen modules one at a time** against `safari_core`.
+- **Possibly:** `.prg` programs in Safari Base, CSV export from Safari File, re-import with merge, named mail-merge codes.
 
 ## Parking lot (ideas preserved from the old roadmap and IDEAS.md)
+
+- Email: low priority. The maintainer's Gmail is too noisy for a third-party client to help much; a possible later idea is an unsubscribe/clean-up helper rather than a mail reader.
+- Gemini / Gopher (the "small web"): a fun novelty, low priority.
 
 - Slides: PowerPoint as if Atari had made it.
 - Image viewer with Atari 2600 / 800 styles.

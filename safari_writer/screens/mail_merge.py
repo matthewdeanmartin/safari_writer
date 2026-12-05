@@ -6,6 +6,7 @@ import os
 import shutil
 from pathlib import Path
 
+from rich.markup import escape
 from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -13,6 +14,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Static
 
 import safari_core.locale_info as _locale_info
+from safari_core.dbf_table import data_dir
 from safari_core.mail_merge_db import DEFAULT_FIELDS as _DEFAULT_FIELDS
 from safari_core.mail_merge_db import (
     MAX_FIELD_DATA_LEN,
@@ -56,6 +58,12 @@ MODE_LOAD = "load"
 MODE_APPEND = "append"
 MODE_INDEX = "index"  # inline directory listing
 MODE_PRINT = "print"  # print/merge prompt
+MODE_DBASE = "dbase"  # choose a dBase (.dbf) table as the data source
+
+# Main-menu actions that change the database; refused when it comes from a table.
+TABLE_READONLY_ACTIONS = frozenset(
+    {"create", "new", "edit", "append", "save", "schema"}
+)
 
 # Schema sub-actions
 SCHEMA_ACTION_RENAME = "rename"
@@ -163,6 +171,7 @@ MAIL MERGE MENU
   1  Index Drive 1       List files in the current folder
   2  Index Drive 2       List files in a second folder / drive
   L  Load File           Load a database file from disk
+  D  Use dBase Table     Use a .dbf table (e.g. your contacts from Safari File)
   S  Save File           Save the current database to disk
   F  Format Record       Change field names and field lengths (extra)
   R  Return              Go back to the Main Menu
@@ -250,6 +259,7 @@ class MailMergeScreen(Screen):
         ("1", "  Index Drive 1", "index1"),
         ("2", "  Index Drive 2", "index2"),
         ("L", "  Load File", "load"),
+        ("D", "  Use dBase Table", "dbase"),
         ("S", "  Save File", "save"),
         ("R", "  Return to Safari Writer", "quit"),
         ("F", "  Format Record (extra)", "schema"),
@@ -293,6 +303,10 @@ class MailMergeScreen(Screen):
         self._index_directory = Path.cwd()
         self._index_purpose = ""  # "load" | "append" | "browse"
 
+        # dBase table chooser
+        self._dbase_tables: list[Path] = []
+        self._dbase_index = 0
+
         # Misc
         self._message_text = ""
         self._status_text = ""
@@ -335,16 +349,104 @@ class MailMergeScreen(Screen):
         subset_note = ""
         if self._active_subset is not None:
             subset_note = f"  SUBSET ACTIVE: {len(self._active_subset)} records"
-        filename_note = f"  File: {self._db.filename or '(unsaved)'}"
+        if self._db.source_table:
+            table = Path(self._db.source_table).stem.upper()
+            filename_note = (
+                f"  Table: {escape(table)} ({len(self._db.records)} records, "
+                "read-only: edit it in Safari File)"
+            )
+        else:
+            filename_note = f"  File: {escape(self._db.filename or '(unsaved)')}"
         menu_lines = []
         for index, (key, label, _action) in enumerate(self.MENU_ITEMS):
             line = f" {key}{label}"
             if index == self._selected_index:
                 line = f"[reverse]{line}[/reverse]"
             menu_lines.append(line)
-        return "\n".join(
-            [filename_note + subset_note, "", *menu_lines, "", "F1/?  Help"]
+        lines = [filename_note + subset_note, "", *menu_lines, "", "F1/?  Help"]
+        if self._db.source_table:
+            lines += ["", *self._merge_code_lines()]
+        return "\n".join(lines)
+
+    def _merge_code_lines(self) -> list[str]:
+        """Which @N merge code prints which field, wrapped to the screen."""
+        codes = [
+            f"@{i} {escape(f.name)}" for i, f in enumerate(self._db.fields, start=1)
+        ]
+        lines, current = ["  Merge codes (Alt+M then the number):"], "   "
+        for code in codes:
+            if len(current) + len(code) + 2 > 76:
+                lines.append(current)
+                current = "   "
+            current += f" {code} "
+        lines.append(current)
+        return lines
+
+    def _refuse_if_table(self, action: str) -> bool:
+        """Block changes to table-backed data; True if blocked."""
+        if self._db.source_table and action in TABLE_READONLY_ACTIONS:
+            table = Path(self._db.source_table).stem.upper()
+            self._set_message(
+                f"{table} is a dBase table: edit it in Safari File (main menu Y), "
+                "then press D to load it again."
+            )
+            return True
+        return False
+
+    # ------------------------------------------------------------------
+    # dBase table as data source
+    # ------------------------------------------------------------------
+
+    def _enter_dbase(self) -> None:
+        self._dbase_tables = sorted(
+            data_dir().glob("*.dbf"), key=lambda q: q.name.lower()
         )
+        if not self._dbase_tables:
+            self._set_message(
+                "No dBase tables yet. Import contacts in Safari File (main menu Y, then F9)."
+            )
+            return
+        self._mode = MODE_DBASE
+        self._dbase_index = 0
+        self._render_dbase()
+        self._set_message("Choose the table whose records fill the @ merge codes")
+        self._set_help(" Up/Down  Choose    Enter  Use    Esc  Cancel")
+
+    def _render_dbase(self) -> None:
+        lines = ["Use which dBase table?", ""]
+        for i, path in enumerate(self._dbase_tables):
+            line = f"  {escape(path.stem.upper()):<20}"
+            lines.append(
+                f"[reverse]{line}[/reverse]" if i == self._dbase_index else line
+            )
+        self._set_body("\n".join(lines))
+
+    def _key_dbase(self, key: str, event: events.Key) -> None:
+        if key == "escape":
+            self._enter_main()
+        elif key == "up":
+            self._dbase_index = max(0, self._dbase_index - 1)
+            self._render_dbase()
+        elif key == "down":
+            self._dbase_index = min(len(self._dbase_tables) - 1, self._dbase_index + 1)
+            self._render_dbase()
+        elif key == "enter":
+            self._use_table(self._dbase_tables[self._dbase_index])
+
+    def _use_table(self, path: Path) -> None:
+        try:
+            db = load_mail_merge_db(path)
+        except Exception as exc:  # noqa: BLE001 - show any read problem, don't crash
+            self._set_message(f"Could not read {path.name}: {exc}")
+            self._enter_main(preserve_message=True)
+            return
+        self._db = db
+        self._app_state.mail_merge_db = db
+        self._active_subset = None
+        self._set_message(
+            f"Using {path.stem.upper()}: {len(db.records)} records, {len(db.fields)} fields."
+        )
+        self._enter_main(preserve_message=True)
 
     # ------------------------------------------------------------------
     # Mode entry helpers
@@ -358,7 +460,7 @@ class MailMergeScreen(Screen):
         if not preserve_message:
             self._set_message(_("SELECT ITEM"))
         self._set_help(
-            " C Create  N New  E Edit  B Subset  A Append  P Print  1/2 Index  L Load  S Save  R Return"
+            " C Create  N New  E Edit  B Subset  A Append  P Print  1/2 Index  L Load  D Table  S Save  R Return"
         )
 
     def _refresh_menu(self) -> None:
@@ -401,7 +503,11 @@ class MailMergeScreen(Screen):
             self._handle_update_key("enter")
 
     def _handle_main_action(self, action: str) -> None:
-        if action == "create":
+        if self._refuse_if_table(action):
+            return
+        if action == "dbase":
+            self._enter_dbase()
+        elif action == "create":
             self._confirm_create()
         elif action == "new":
             self._enter_data_entry()
@@ -538,6 +644,7 @@ class MailMergeScreen(Screen):
             MODE_APPEND: self._key_filename,
             MODE_INDEX: self._key_index,
             MODE_PRINT: self._key_print,
+            MODE_DBASE: self._key_dbase,
         }.get(self._mode, lambda k, e: None)(key, event)
         event.stop()
 
@@ -562,7 +669,14 @@ class MailMergeScreen(Screen):
             return
 
         k = key.lower()
-        if k == "c":
+        letter_actions = {
+            key.lower(): action for key, _label, action in self.MENU_ITEMS
+        }
+        if self._refuse_if_table(letter_actions.get(k, "")):
+            return
+        if k == "d":
+            self._enter_dbase()
+        elif k == "c":
             self._do_create_file()
         elif k == "n":
             self._enter_data_entry()

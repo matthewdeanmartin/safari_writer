@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from safari_base.contacts_import import CONTACT_FIELDS, FIELD_LABELS
-from safari_base.dbf_table import DbfTable, Row, data_dir
+from safari_core.dbf_table import DbfTable, Row, data_dir
 
 __all__ = [
     "CONTACT_LIST_COLUMNS",

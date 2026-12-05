@@ -1,4 +1,4 @@
-"""Tests for the dBase III table layer (safari_base.dbf_table)."""
+"""Tests for the dBase III table layer (safari_core.dbf_table)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from safari_base.dbf_table import DbfTable, Field, data_dir, fit_text
+from safari_core.dbf_table import DbfTable, Field, data_dir, fit_text
 
 
 @pytest.fixture

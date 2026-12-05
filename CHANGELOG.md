@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Click in the editor to move the cursor.
 - safari-base import-contacts: import a Google Contacts CSV export into a dBase III table (contacts.dbf in ~/.safari/base). Details that don't fit a field are kept in an 'Other details' note.
 - Safari File (main menu Y, or safari-base file): a simple card file for your contacts. Type to find, Enter to open a contact, edit fields in place, Ins to add, Del to delete, F9 to import a Google Contacts CSV.
+- Mail merge can use a dBase table as its data: press D in Mail Merge to pick one (e.g. the contacts you imported into Safari File). The screen lists which @ number prints which field. --merge-db on the command line accepts .dbf files too.
 
 ### Fixed
 - Typing a backslash (for example a Windows path) no longer crashes the editor when the cursor sits right after it.

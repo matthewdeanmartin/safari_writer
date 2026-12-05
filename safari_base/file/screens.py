@@ -21,7 +21,6 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Static, TextArea
 
 from safari_base.contacts_import import CONTACT_FIELDS, import_google_contacts
-from safari_base.dbf_table import CODEPAGE, DbfTable, Field
 from safari_base.file.model import (
     FileView,
     available_tables,
@@ -30,6 +29,7 @@ from safari_base.file.model import (
     field_label,
     list_columns,
 )
+from safari_core.dbf_table import CODEPAGE, DbfTable, Field
 
 __all__ = [
     "CardScreen",

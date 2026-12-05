@@ -18,6 +18,7 @@ __all__ = [
     "apply_mail_merge_to_buffer",
     "inspect_mail_merge_db",
     "load_mail_merge_db",
+    "mail_merge_from_dbf",
     "save_mail_merge_db",
     "validate_mail_merge_data",
 ]
@@ -90,6 +91,9 @@ class MailMergeDB:
     )
     records: list[list[str]] = field(default_factory=list)
     filename: str = ""
+    # Set when the data comes from a dBase table: the table path. Such a
+    # database is read-only here (edit the table in Safari File instead).
+    source_table: str = ""
 
     @property
     def records_free(self) -> int:
@@ -118,6 +122,7 @@ class MailMergeDB:
         ]
         db.records = [list(record) for record in validated_data["records"]]
         db.filename = ""
+        db.source_table = ""
         return db
 
     def schema_matches(self, other: MailMergeDB) -> bool:
@@ -206,9 +211,33 @@ def validate_mail_merge_data(data: object) -> list[str]:
     return errors
 
 
-def load_mail_merge_db(path: Path, encoding: str = "utf-8") -> MailMergeDB:
-    """Load and validate a mail-merge database from JSON."""
+def mail_merge_from_dbf(path: Path) -> MailMergeDB:
+    """Read a dBase table as a (read-only) mail merge database.
 
+    Every non-memo field becomes a merge field, numbered in table order
+    (``@1`` is the first field). Memo fields are skipped: they are multi-line
+    notes, not something to print in a letter. Deleted records are left out.
+    The usual mail-merge limits (15 fields, 20 characters, 255 records) don't
+    apply: they belong to the hand-entered database, not to tables.
+    """
+    from safari_core.dbf_table import DbfTable
+
+    with DbfTable.open(Path(path)) as table:
+        fields = [f for f in table.fields if f.type != "M"]
+        db = MailMergeDB(
+            fields=[FieldDef(f.name, f.width or MAX_FIELD_DATA_LEN) for f in fields],
+            records=[[row.text(f.name) for f in fields] for row in table.live_rows()],
+            filename=str(path),
+            source_table=str(path),
+        )
+    return db
+
+
+def load_mail_merge_db(path: Path, encoding: str = "utf-8") -> MailMergeDB:
+    """Load a mail-merge database: JSON, or a dBase ``.dbf`` table (read-only)."""
+
+    if Path(path).suffix.lower() == ".dbf":
+        return mail_merge_from_dbf(path)
     data = json.loads(path.read_text(encoding=encoding))
     db = MailMergeDB.from_dict(data)
     db.filename = str(path)

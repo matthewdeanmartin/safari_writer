@@ -11,10 +11,10 @@ from textual.pilot import Pilot
 from textual.widgets import Static
 
 from safari_base.contacts_import import import_google_contacts
-from safari_base.dbf_table import DbfTable
 from safari_base.file.app import SafariFileApp
 from safari_base.file.model import FileView, display_name, list_columns
 from safari_base.file.screens import CardScreen, FileListScreen, MemoScreen, YesNoScreen
+from safari_core.dbf_table import DbfTable
 
 SAMPLE = Path(__file__).parent / "fixtures" / "google_contacts_sample.csv"
 

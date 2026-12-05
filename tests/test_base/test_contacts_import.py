@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from safari_base.contacts_import import CONTACT_FIELDS, import_google_contacts
-from safari_base.dbf_table import DbfTable
+from safari_core.dbf_table import DbfTable
 
 SAMPLE = Path(__file__).parent / "fixtures" / "google_contacts_sample.csv"
 

@@ -16,7 +16,7 @@ import csv
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from safari_base.dbf_table import DbfTable, Field, data_dir, fit_text
+from safari_core.dbf_table import DbfTable, Field, data_dir, fit_text
 
 __all__ = [
     "CONTACT_FIELDS",
