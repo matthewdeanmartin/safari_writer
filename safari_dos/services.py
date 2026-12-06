@@ -7,6 +7,7 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -154,7 +155,7 @@ def set_protected(path: Path, protected: bool) -> None:
 
     if not path.exists():
         raise FileNotFoundError(f"Path not found: {path}")
-    if os.name == "nt":
+    if sys.platform == "win32":  # sys.platform, so mypy knows ctypes.windll exists
         readonly_attribute = getattr(stat, "FILE_ATTRIBUTE_READONLY", 0)
         if readonly_attribute:
             import ctypes
@@ -547,7 +548,7 @@ def discover_locations(current_path: Path | None = None) -> list[DeviceLocation]
         if favorite.exists():
             locations.append((f"Favorite: {favorite.name or favorite.drive}", favorite))
 
-    if os.name == "nt":
+    if sys.platform == "win32":
         try:
             import ctypes
 

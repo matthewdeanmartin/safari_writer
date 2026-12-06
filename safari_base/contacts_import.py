@@ -134,6 +134,20 @@ def default_contacts_path() -> Path:
     return data_dir() / "contacts.dbf"
 
 
+def _unify_newlines(row: dict) -> dict:
+    """Line breaks inside a cell become plain newlines, whatever the file used.
+
+    A CSV saved on Windows (or by Excel) has CR LF inside multi-line cells
+    such as Notes; dBase memos and the card file expect LF.
+    """
+    return {
+        key: value.replace("\r\n", "\n").replace("\r", "\n")
+        if isinstance(value, str)
+        else value
+        for key, value in row.items()
+    }
+
+
 def _values(cell: str) -> list[str]:
     return [v.strip() for v in cell.split(MULTI) if v.strip()]
 
@@ -217,7 +231,7 @@ def import_google_contacts(
     table_path = Path(table_path) if table_path else default_contacts_path()
     with Path(csv_path).open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        rows = list(reader)
+        rows = [_unify_newlines(row) for row in reader]
         columns = reader.fieldnames or []
     report = ImportReport(table=table_path)
     known_prefixes = ("E-mail ", "Phone ", "Address ", "Website ")

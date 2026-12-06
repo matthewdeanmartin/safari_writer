@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - python -m safari_base, python -m safari_fed and python -m safari_view now start their apps, like the other Safari modules.
 - Safari Base commands: GO / GOTO work, DISPLAY shows only the current record, LIST accepts a plain field list (LIST NAME, CITY), LIST STRUCTURE shows the structure, and CREATE without fields explains the syntax instead of crashing.
 - Safari Fed shows Mastodon posts and feed titles exactly as written; text in [brackets] no longer disappears and backslashes can't crash it.
+- Importing a Google Contacts CSV that was saved on Windows or by Excel no longer leaves stray carriage-return characters in multi-line notes.
 
 ### Removed
 - Safari Base no longer uses SQLite or opens Writer's mail-merge data; it works on .dbf tables in ~/.safari/base. (Mail merge reading .dbf tables is planned.)

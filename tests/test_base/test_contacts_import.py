@@ -74,6 +74,22 @@ def test_multiple_values_fill_slots_then_overflow(imported) -> None:
     assert "Address (Work): 1 Main St, Springfield" in extra
 
 
+@pytest.mark.parametrize("line_end", [b"\r\n", b"\n", b"\r"])
+def test_line_breaks_in_cells_become_plain_newlines(tmp_path: Path, line_end) -> None:
+    # Same file, every line break (between rows and inside quoted cells)
+    # spelled one way: as Excel, a Windows git checkout or an old Mac writes it.
+    raw = SAMPLE.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", line_end)
+    csv_file = tmp_path / "contacts.csv"
+    csv_file.write_bytes(raw)
+    report = import_google_contacts(csv_file, tmp_path / "contacts.dbf")
+    table = DbfTable.open(report.table)
+    try:
+        notes = {row.text("LASTNAME"): row.text("NOTES") for row in table.rows}
+    finally:
+        table.close()
+    assert notes["Müller"] == "Met at the conference.\nLikes chess."
+
+
 def test_unstorable_and_overlong_values_are_kept_in_extra(imported) -> None:
     _report, rows = imported
     ivan = rows["Petrov"]
