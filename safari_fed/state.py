@@ -18,7 +18,15 @@ __all__ = [
     "render_thread_for_writer",
 ]
 
-FOLDER_ORDER = ("Home", "Mentions", "Bookmarks", "Drafts", "Sent", "Deferred")
+FOLDER_ORDER = (
+    "Home",
+    "Mentions",
+    "Notices",
+    "Bookmarks",
+    "Drafts",
+    "Sent",
+    "Deferred",
+)
 
 if TYPE_CHECKING:
     from safari_fed.client import FedSyncResult, SafariFedClient
@@ -52,6 +60,24 @@ class FedPost:
     draft: bool = False
     sent: bool = False
     deferred: bool = False
+    # Added in sprint 09 (all optional, so old caches still load)
+    favourited: bool = False
+    boosted: bool = False
+    boosted_by: str = ""  # "@acct" when this timeline entry is someone's boost
+    cw_text: str = ""  # content warning; the body stays hidden until expanded
+    links: tuple[str, ...] = ()  # web links in the post body, in order
+    media: tuple[str, ...] = ()  # "image: alt text" labels, in order
+    media_urls: tuple[str, ...] = ()  # matching URLs for ``media``
+    poll_lines: tuple[str, ...] = ()
+    url: str = ""  # the post's web page
+    notice: str = ""  # set for Notices-folder items: what happened
+
+    @property
+    def references(self) -> list[tuple[str, str]]:
+        """Numbered things you can open: (label, url), links first, then media."""
+        refs = [(link, link) for link in self.links]
+        refs += list(zip(self.media, self.media_urls, strict=False))
+        return refs
 
 
 @dataclass(frozen=True)
@@ -99,6 +125,11 @@ class SafariFedState:
     client: SafariFedClient | None = field(default=None, repr=False)
     sessions: dict[str, FedAccountSession] = field(default_factory=dict, repr=False)
     active_account_id: str = "DEMO"
+    # Newest home post read (Mastodon's shared "last read" marker) and whether
+    # it moved since it was last sent to the server.
+    home_marker: str = ""
+    marker_dirty: bool = False
+    cw_open: set[str] = field(default_factory=set)
 
     def visible_posts(self) -> list[FedPost]:
         """Return posts visible in the active folder."""
@@ -107,8 +138,13 @@ class SafariFedState:
             return [
                 post
                 for post in self.posts
-                if not post.draft and not post.sent and not post.deferred
+                if not post.draft
+                and not post.sent
+                and not post.deferred
+                and not post.notice
             ]
+        if self.current_folder == "Notices":
+            return [post for post in self.posts if post.notice and not post.deferred]
         if self.current_folder == "Mentions":
             return [
                 post
@@ -149,11 +185,86 @@ class SafariFedState:
         self.selected_index = max(0, min(self.selected_index, len(posts) - 1))
 
     def move_selection(self, delta: int) -> None:
-        """Move the current selection within the active folder."""
+        """Move the current selection within the active folder; the post you land on is read."""
 
         self.selected_index += delta
         self.ensure_selection()
+        post = self.current_post()
+        if post is not None:
+            self.note_seen(post)
         self._sync_active_session()
+
+    def note_seen(self, post: FedPost) -> None:
+        """Mark a post read and move the home "last read" marker forward to it."""
+
+        post.unread = False
+        if post.notice or post.draft or post.sent or post.post_id.startswith("local-"):
+            return
+        if _id_after(post.post_id, self.home_marker):
+            self.home_marker = post.post_id
+            self.marker_dirty = True
+
+    def folder_unread(self, folder: str) -> int:
+        """Unread posts in a folder."""
+
+        original = self.current_folder
+        self.current_folder = folder
+        count = sum(1 for post in self.visible_posts() if post.unread)
+        self.current_folder = original
+        return count
+
+    def first_read_index(self) -> int | None:
+        """Index (in the visible list) of the first post at or before the read marker.
+
+        The timeline is newest first, so everything above it is new since you
+        last read. None when every post is new, or there is no marker.
+        """
+        if self.current_folder != "Home" or not self.home_marker:
+            return None
+        for index, post in enumerate(self.visible_posts()):
+            if not _id_after(post.post_id, self.home_marker):
+                return index if index > 0 else None
+        return None
+
+    def push_marker(self) -> str:
+        """Send the read marker to the server if it moved. Returns a message or ""."""
+
+        if self.client is None or not self.marker_dirty or not self.home_marker:
+            return ""
+        try:
+            self.client.set_home_marker(self.home_marker)
+        except (MastodonError, OSError, ValueError) as error:
+            return f"Could not save your read position: {error}"
+        self.marker_dirty = False
+        return ""
+
+    def load_older(self, limit: int = 40) -> str:
+        """Fetch the page of home posts older than the oldest one shown."""
+
+        if self.client is None:
+            return "No older posts (no Mastodon account)"
+        home = [
+            p
+            for p in self.posts
+            if not p.notice
+            and not p.draft
+            and not p.sent
+            and not p.post_id.startswith("local-")
+        ]
+        if not home:
+            return self.sync_from_api()
+        try:
+            older = self.client.fetch_home(limit=limit, max_id=home[-1].post_id)
+        except (MastodonError, OSError, ValueError) as error:
+            return f"Could not load older posts: {error}"
+        known = {p.post_id for p in self.posts}
+        fresh = [p for p in older if p.post_id not in known]
+        for post in fresh:
+            post.unread = _id_after(post.post_id, self.home_marker)
+        position = self.posts.index(home[-1]) + 1
+        self.posts[position:position] = fresh
+        self._sync_active_session()
+        return f"Loaded {len(fresh)} older posts" if fresh else "No older posts"
 
     def cycle_folder(self, delta: int) -> None:
         """Cycle through folders in display order."""
@@ -297,6 +408,7 @@ class SafariFedState:
             self.status_message = message
             self._sync_active_session()
             return message
+        marker_problem = self.push_marker()
         try:
             result = self.client.fetch_sync_result(limit=limit)
         except (MastodonError, OSError, ValueError) as error:
@@ -305,7 +417,7 @@ class SafariFedState:
             self._sync_active_session()
             return message
         self._apply_sync_result(result)
-        return result.status_message
+        return marker_problem or result.status_message
 
     def send_compose_post(self) -> str:
         """Send the compose buffer remotely when possible, else queue locally."""
@@ -360,16 +472,21 @@ class SafariFedState:
             self.status_message = message
             self._sync_active_session()
             return message
+        undo = post.favourited
         if self.client is not None and not post.post_id.startswith("local-"):
             try:
-                self.client.favourite(post.post_id)
+                if undo:
+                    self.client.unfavourite(post.post_id)
+                else:
+                    self.client.favourite(post.post_id)
             except (MastodonError, OSError, ValueError) as error:
                 message = f"Favourite error: {error}"
                 self.status_message = message
                 self._sync_active_session()
                 return message
-        post.favourites += 1
-        message = f"Favourite queued for {post.handle}"
+        post.favourited = not undo
+        post.favourites = max(0, post.favourites + (-1 if undo else 1))
+        message = f"{'Unfavourited' if undo else 'Favourited'} {post.handle}"
         self.status_message = message
         self._sync_active_session()
         return message
@@ -383,16 +500,21 @@ class SafariFedState:
             self.status_message = message
             self._sync_active_session()
             return message
+        undo = post.boosted
         if self.client is not None and not post.post_id.startswith("local-"):
             try:
-                self.client.reblog(post.post_id)
+                if undo:
+                    self.client.unreblog(post.post_id)
+                else:
+                    self.client.reblog(post.post_id)
             except (MastodonError, OSError, ValueError) as error:
                 message = f"Boost error: {error}"
                 self.status_message = message
                 self._sync_active_session()
                 return message
-        post.boosts += 1
-        message = f"Boost queued for {post.handle}"
+        post.boosted = not undo
+        post.boosts = max(0, post.boosts + (-1 if undo else 1))
+        message = f"{'Unboosted' if undo else 'Boosted'} {post.handle}"
         self.status_message = message
         self._sync_active_session()
         return message
@@ -531,10 +653,14 @@ class SafariFedState:
             for post in self.posts
             if post.draft or post.sent or post.post_id.startswith("local-")
         ]
+        if result.home_marker and _id_after(result.home_marker, self.home_marker):
+            self.home_marker = result.home_marker
         for post in result.posts:
             deferred, bookmarked = overlay.get(post.post_id, (False, post.bookmarked))
             post.deferred = deferred
             post.bookmarked = post.bookmarked or bookmarked
+            if not post.notice and self.home_marker:
+                post.unread = _id_after(post.post_id, self.home_marker)
         self.posts = result.posts + local_posts
         self.account_label = result.account_label
         self.last_sync_label = result.last_sync_label
@@ -578,6 +704,16 @@ class SafariFedState:
         session.last_sync_label = self.last_sync_label
         session.account_label = self.account_label
         session.client = self.client
+
+
+def _id_after(post_id: str, marker: str) -> bool:
+    """True if ``post_id`` is newer than ``marker`` (Mastodon ids are increasing numbers)."""
+
+    if not marker:
+        return True
+    if post_id.isdigit() and marker.isdigit():
+        return int(post_id) > int(marker)
+    return post_id > marker
 
 
 def _clone_post(post: FedPost) -> FedPost:

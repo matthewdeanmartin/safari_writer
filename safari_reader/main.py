@@ -6,9 +6,9 @@ import argparse
 import sys
 from pathlib import Path
 
+from safari_core.cli_version import version_string
 from safari_reader.app import SafariReaderApp
 from safari_reader.state import SafariReaderExitRequest
-from safari_core.cli_version import version_string
 
 __all__ = ["build_parser", "main", "parse_args"]
 

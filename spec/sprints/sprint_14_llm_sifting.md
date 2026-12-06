@@ -1,7 +1,7 @@
 # Sprint 14: LLM sifting (opt-in): rank and summarize what's new
 
 **Epic:** 4, Reading, long form (`spec/ROADMAP.md`)
-**Status:** Not started (**maintainer to confirm** provider and budget first)
+**Status:** Not started (provider decided 2026-12-05; budget still to set)
 
 ## Goal
 
@@ -16,13 +16,13 @@ The maintainer: "Maybe with LLMs to sift the shit before me, I'd resume reading.
 
 ## Design (proposal)
 
-- Provider: the Anthropic API with the latest Claude models (per the project's environment notes), via the `anthropic` SDK, key in `ANTHROPIC_API_KEY` (same `.env` pattern as Mastodon). Check `scripts/audit_wheels.py` for the SDK's dependencies on 3.15 first (pydantic-core, jiter had 3.15 wheels on 2026-12-05). Keep the provider behind a small interface so a local model could be added later.
+- Provider (maintainer, 2026-12-05): **OpenRouter**, with a small, cheap model such as **Gemma 4** or **Claude Haiku**; model name configurable. OpenRouter's API is OpenAI-compatible, so plain HTTPS with `httpx2` (already a dependency) is enough: no new SDK. Key in `OPENROUTER_API_KEY` (same `.env` pattern as Mastodon). Keep the provider behind a small interface.
 - Batch scoring: one request per batch of new items, returning score + one-line summary per item as structured output.
-- Where it shows: a "Best of today" view in the feed reader; optionally the same for Fed's timeline digest (sprint 11).
+- Where it shows: a "Best of today" view in the feed reader; optionally a "best of" view for Fed's timeline (if the maintainer wants it for Mastodon).
 
 ## Tasks
 
-- [ ] Provider interface + Anthropic implementation; settings (key, model, daily caps)
+- [ ] Provider interface + OpenRouter implementation; settings (key, model, daily caps)
 - [ ] Interests file; batch scoring with caching; usage counter
 - [ ] "Best of today" view; one key to return to date order
 - [ ] Tests with a fake provider (no network); a live smoke test in `test_integration/` that skips without a key
@@ -30,7 +30,7 @@ The maintainer: "Maybe with LLMs to sift the shit before me, I'd resume reading.
 
 ## Questions for the maintainer
 
-1. Provider: Anthropic API (proposed), another API, or a local model?
+1. ~~Provider~~: decided, OpenRouter with Gemma 4 or Haiku.
 2. A monthly budget you're comfortable with (sets the default caps)?
 3. Apply to Mastodon too, or feeds only?
 

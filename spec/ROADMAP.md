@@ -81,10 +81,10 @@ Today (inventory 2026-12-05): sync fetches only the last 20 home posts, 20 bookm
 
 | Sprint | Title | Status |
 |---|---|---|
-| [08](sprints/sprint_08_fed_thaw_and_health.md) | Thaw Fed: health, house rules, a real test harness | Not started |
-| [09](sprints/sprint_09_fed_timeline.md) | A timeline you can live in: catch up from where you left off | Not started |
+| [08](sprints/sprint_08_fed_thaw_and_health.md) | Thaw Fed: health, house rules, a real test harness | Done (2026-12-05) |
+| [09](sprints/sprint_09_fed_timeline.md) | A timeline you can live in: catch up from where you left off | Done |
 | [10](sprints/sprint_10_fed_conversations.md) | Conversations: threads, replies, profiles, search | Not started |
-| [11](sprints/sprint_11_fed_calm.md) | Calm: filters, mutes, digest, reading limits | Not started (optional; maintainer to confirm) |
+| [11](sprints/sprint_11_fed_calm.md) | Calm: filters, mutes, quiet rules, session budget, "all caught up" | Not started |
 
 ## Epic 4: Reading, long form
 
@@ -93,8 +93,8 @@ Thaws **Safari Reader** and Fed's **feed reader**. Goal: discovering and reading
 | Sprint | Title | Status |
 |---|---|---|
 | [12](sprints/sprint_12_reader_books.md) | Public-domain books: Standard Ebooks + Gutenberg discovery, EPUB | Not started |
-| [13](sprints/sprint_13_feeds_revival.md) | Feeds revival: clean articles, a long-form starter list, save to library | Not started |
-| [14](sprints/sprint_14_llm_sifting.md) | LLM sifting (opt-in): rank and summarize what's new | Not started (maintainer to confirm) |
+| [13](sprints/sprint_13_feeds_revival.md) | Feeds revival: solid OPML import, readable articles, save to library | Not started |
+| [14](sprints/sprint_14_llm_sifting.md) | LLM sifting (opt-in, OpenRouter): rank and summarize what's new | Not started |
 
 ## Later / ideas (not planned)
 

@@ -28,6 +28,20 @@ __all__ = [
 _TAG_RE = re.compile(r"<[^>]+>")
 _BREAK_RE = re.compile(r"<br\s*/?>|</p>|</div>|</li>", re.IGNORECASE)
 _LINE_RE = re.compile(r"\r\n?|\n")
+_ANCHOR_RE = re.compile(
+    r'<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL
+)
+
+# Notification kinds shown in the Notices folder (mentions have their own folder).
+_NOTICE_LABELS = {
+    "favourite": "★ favourited by",
+    "reblog": "↻ boosted by",
+    "follow": "+ new follower",
+    "follow_request": "? follow request from",
+    "poll": "poll ended",
+    "update": "edited by",
+    "status": "new post by",
+}
 
 
 @dataclass(frozen=True)
@@ -38,6 +52,7 @@ class FedSyncResult:
     account_label: str
     last_sync_label: str
     status_message: str
+    home_marker: str = ""  # the server's "last read" home post id, if known
 
 
 class SafariFedClient:
@@ -56,41 +71,26 @@ class SafariFedClient:
             api_base_url=identity.base_url,
         )
 
-    def fetch_sync_result(self, limit: int = 20) -> FedSyncResult:
-        """Fetch the main feed surfaces Safari Fed currently supports."""
+    def fetch_sync_result(self, limit: int = 40) -> FedSyncResult:
+        """Fetch the home timeline (newest first), bookmarks, mentions and notices."""
 
         account = self._as_mapping(self.client.account_verify_credentials())
         account_label = self._account_label(account)
-        home_rows = self._as_list(self.client.timeline_home(limit=limit))
+        home_posts = self.fetch_home(limit=limit)
         bookmark_rows = self._as_list(self.client.bookmarks(limit=limit))
         notification_rows = self._as_list(self.client.notifications(limit=limit))
 
         posts_by_id: dict[str, FedPost] = {}
         ordered_ids: list[str] = []
-        mention_count = 0
-        extra_notification_count = 0
-
-        for row in home_rows:
-            post = self._status_to_post(row)
+        for post in home_posts:
             ordered_ids.append(self._merge_post(posts_by_id, post))
-
         for row in bookmark_rows:
             post = self._status_to_post(row, bookmarked=True)
             ordered_ids.append(self._merge_post(posts_by_id, post))
 
-        for row in notification_rows:
-            notification = self._as_mapping(row)
-            status = notification.get("status")
-            notification_type = str(notification.get("type", ""))
-            if status is None:
-                extra_notification_count += 1
-                continue
-            if notification_type == "mention":
-                mention_count += 1
-                post = self._status_to_post(status, mention=True)
-                ordered_ids.append(self._merge_post(posts_by_id, post))
-                continue
-            extra_notification_count += 1
+        mentions, notices = self._notification_posts(notification_rows)
+        for post in mentions:
+            ordered_ids.append(self._merge_post(posts_by_id, post))
 
         seen: set[str] = set()
         ordered_posts: list[FedPost] = []
@@ -99,17 +99,103 @@ class SafariFedClient:
                 continue
             seen.add(post_id)
             ordered_posts.append(posts_by_id[post_id])
+        ordered_posts += notices
 
         summary = (
-            f"Synced {len(home_rows)} home, {mention_count} mentions, "
-            f"{len(bookmark_rows)} bookmarks, {extra_notification_count} notices"
+            f"Synced {len(home_posts)} home, {len(mentions)} mentions, "
+            f"{len(bookmark_rows)} bookmarks, {len(notices)} notices"
         )
         return FedSyncResult(
             posts=ordered_posts,
             account_label=account_label,
             last_sync_label=f"Last sync: {self.identity.label}",
             status_message=summary,
+            home_marker=self.get_home_marker(),
         )
+
+    def fetch_home(self, limit: int = 40, max_id: str | None = None) -> list[FedPost]:
+        """One page of the home timeline, newest first (older than ``max_id`` if given)."""
+
+        # Only send max_id when paging: the first page is a plain request.
+        page = (
+            self.client.timeline_home(limit=limit, max_id=max_id)
+            if max_id
+            else self.client.timeline_home(limit=limit)
+        )
+        rows = self._as_list(page)
+        return [self._status_to_post(row) for row in rows]
+
+    def get_home_marker(self) -> str:
+        """The server's shared "last read" home post id ("" if unknown or unsupported)."""
+
+        try:
+            markers = self._as_mapping(self.client.markers_get(["home"]))
+        except Exception:  # noqa: BLE001 - optional server feature; missing is fine
+            return ""
+        home = self._as_mapping(markers.get("home", {}))
+        return str(home.get("last_read_id") or "")
+
+    def set_home_marker(self, post_id: str) -> None:
+        """Move the shared "last read" home marker (other clients see it too)."""
+
+        self.client.markers_set(["home"], [post_id])
+
+    def _notification_posts(
+        self, rows: list[object]
+    ) -> tuple[list[FedPost], list[FedPost]]:
+        """Split notifications into mention posts and grouped notice items."""
+
+        mentions: list[FedPost] = []
+        groups: dict[tuple[str, str], list[str]] = {}
+        statuses: dict[str, Mapping[str, Any]] = {}
+        order: list[tuple[str, str]] = []
+        for row in rows:
+            note = self._as_mapping(row)
+            kind = str(note.get("type", ""))
+            status = note.get("status")
+            who = "@" + str(
+                self._as_mapping(note.get("account", {})).get("acct") or "someone"
+            )
+            if kind == "mention" and status is not None:
+                mentions.append(self._status_to_post(status, mention=True))
+                continue
+            status_id = str(self._as_mapping(status).get("id", "")) if status else ""
+            key = (kind, status_id)
+            if key not in groups:
+                groups[key] = []
+                order.append(key)
+                if status:
+                    statuses[status_id] = self._as_mapping(status)
+            groups[key].append(who)
+
+        notices: list[FedPost] = []
+        for kind, status_id in order:
+            people = groups[(kind, status_id)]
+            shown = ", ".join(people[:3]) + (
+                f" (+{len(people) - 3})" if len(people) > 3 else ""
+            )
+            label = _NOTICE_LABELS.get(kind, kind.replace("_", " "))
+            text = f"{label} {shown}" if kind != "poll" else label
+            if status_id:
+                post = self._status_to_post(statuses[status_id])
+                post.post_id = f"notice-{kind}-{status_id}"
+                post.content_lines = [text, "", *post.content_lines]
+            else:
+                post = FedPost(
+                    post_id=f"notice-{kind}-{people[0]}",
+                    author=text,
+                    handle=people[0],
+                    posted_at="",
+                    age="",
+                    content_lines=[text],
+                    preview_text=text,
+                    thread_title=text,
+                    thread_lines=(),
+                )
+            post.notice = text
+            post.preview_text = text
+            notices.append(post)
+        return mentions, notices
 
     def send_post(
         self,
@@ -136,10 +222,20 @@ class SafariFedClient:
 
         self.client.status_favourite(post_id)
 
+    def unfavourite(self, post_id: str) -> None:
+        """Remove a favourite."""
+
+        self.client.status_unfavourite(post_id)
+
     def reblog(self, post_id: str) -> None:
         """Boost a status."""
 
         self.client.status_reblog(post_id)
+
+    def unreblog(self, post_id: str) -> None:
+        """Undo a boost."""
+
+        self.client.status_unreblog(post_id)
 
     def bookmark(self, post_id: str) -> None:
         """Bookmark a status."""
@@ -172,6 +268,11 @@ class SafariFedClient:
         mention: bool = False,
         bookmarked: bool = False,
     ) -> FedPost:
+        outer = self._as_mapping(row)
+        boosted_by = ""
+        if outer.get("reblog"):
+            booster = self._as_mapping(outer.get("account", {}))
+            boosted_by = "@" + str(booster.get("acct") or booster.get("username") or "")
         data = self._status_payload(row)
         post_id = str(data.get("id", ""))
         account = self._as_mapping(data.get("account", {}))
@@ -186,8 +287,12 @@ class SafariFedClient:
         )
         attachments = tuple(self._attachment_lines(data))
         visibility = str(data.get("visibility", "public")).capitalize()
-        cw = str(data.get("spoiler_text") or "none")
+        cw_text = str(data.get("spoiler_text") or "").strip()
+        cw = cw_text or "none"
         created_at = data.get("created_at")
+        links = tuple(self._links(data))
+        media, media_urls = self._media(data)
+        bookmarked = bookmarked or bool(data.get("bookmarked"))
         flags = []
         if mention:
             flags.append("mention")
@@ -220,17 +325,60 @@ class SafariFedClient:
             bookmarked=bookmarked,
             mention=mention,
             direct=visibility.lower() in {"direct", "private"},
+            favourited=bool(data.get("favourited")),
+            boosted=bool(data.get("reblogged")),
+            boosted_by=boosted_by,
+            cw_text=cw_text,
+            links=links,
+            media=media,
+            media_urls=media_urls,
+            poll_lines=tuple(self._poll_lines(data)),
+            url=str(data.get("url") or data.get("uri") or ""),
         )
+
+    def _links(self, status: Mapping[str, Any]) -> list[str]:
+        """Web links in the post body (not @mentions or #hashtags), in order."""
+
+        found: list[str] = []
+        for href, label in _ANCHOR_RE.findall(str(status.get("content") or "")):
+            text = _TAG_RE.sub("", label).strip()
+            if text.startswith(("@", "#")) or href in found:
+                continue
+            found.append(unescape(href))
+        return found
+
+    def _media(
+        self, status: Mapping[str, Any]
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        labels: list[str] = []
+        urls: list[str] = []
+        for attachment in self._as_list(status.get("media_attachments", [])):
+            item = self._as_mapping(attachment)
+            kind = str(item.get("type", "media")).lower()
+            description = str(item.get("description") or "").strip() or "no description"
+            labels.append(f"{kind}: {description}")
+            urls.append(str(item.get("url") or item.get("remote_url") or ""))
+        return tuple(labels), tuple(urls)
+
+    def _poll_lines(self, status: Mapping[str, Any]) -> list[str]:
+        poll = self._as_mapping(status.get("poll") or {})
+        if not poll:
+            return []
+        options = [self._as_mapping(o) for o in self._as_list(poll.get("options", []))]
+        total = sum(int(o.get("votes_count") or 0) for o in options) or 0
+        lines = [
+            "Poll" + (" (closed)" if poll.get("expired") else "") + f": {total} votes"
+        ]
+        for option in options:
+            votes = int(option.get("votes_count") or 0)
+            share = f"{round(100 * votes / total)}%" if total else "0%"
+            lines.append(f"  {share:>4}  {option.get('title', '')}")
+        return lines
 
     def _status_payload(self, row: object) -> Mapping[str, Any]:
         data = self._as_mapping(row)
         if data.get("reblog"):
             nested = self._as_mapping(data["reblog"])
-            reblogger = self._as_mapping(data.get("account", {}))
-            boosted_by = str(reblogger.get("acct") or reblogger.get("username") or "")
-            nested = dict(nested)
-            content = self._plain_text(nested.get("content", ""))
-            nested["content"] = f"Boosted by @{boosted_by}\n{content}".strip()
             return nested
         return data
 
@@ -248,9 +396,6 @@ class SafariFedClient:
 
     def _status_lines(self, status: Mapping[str, Any]) -> list[str]:
         text = self._plain_text(status.get("content", ""))
-        spoiler_text = str(status.get("spoiler_text") or "").strip()
-        if spoiler_text:
-            text = f"CW: {spoiler_text}\n{text}".strip()
         lines = [line.rstrip() for line in _LINE_RE.split(text)]
         cleaned = [line for line in lines if line.strip()]
         return cleaned or ["(no text body)"]

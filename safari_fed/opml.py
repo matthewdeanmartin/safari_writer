@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -16,6 +16,9 @@ from urllib.parse import urljoin, urlparse
 import httpx2
 
 from safari_fed.client import SafariFedClient
+
+# Fetches a URL; returns a document with ``.url`` (and text), or None.
+Fetcher = Callable[[str], Any]
 
 __all__ = [
     "DEFAULT_MAX_ACCOUNTS",
@@ -246,7 +249,7 @@ def export_followed_feeds_to_opml(
     fed_client: SafariFedClient,
     output_path: Path,
     *,
-    fetcher: callable | None = None,
+    fetcher: Fetcher | None = None,
     max_accounts: int = DEFAULT_MAX_ACCOUNTS,
     max_feeds: int = DEFAULT_MAX_FEEDS,
 ) -> list[FeedSubscription]:
@@ -359,7 +362,7 @@ def _discover_subscription(
     url: str,
     *,
     account: Mapping[str, Any],
-    fetcher: callable,
+    fetcher: Fetcher,
 ) -> FeedSubscription | None:
     direct_document = fetcher(url)
     if direct_document is None:

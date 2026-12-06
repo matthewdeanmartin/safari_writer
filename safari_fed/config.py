@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from os import PathLike
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
 __all__ = [
     "MastodonIdentity",
@@ -17,6 +17,9 @@ __all__ = [
 ]
 
 _FIELDS = ("BASE_URL", "CLIENT_ID", "CLIENT_SECRET", "ACCESS_TOKEN")
+
+# Mastodon credentials can live here (as well as in a .env in the current folder).
+SAFARI_ENV_PATH = Path.home() / ".safari" / ".env"
 
 
 @dataclass(frozen=True)
@@ -44,7 +47,9 @@ def load_mastodon_identities(
     """Load Mastodon identities from env vars and optional dotenv files."""
 
     if dotenv_path is None:
-        load_dotenv()
+        load_dotenv(find_dotenv(usecwd=True))
+        # A fixed place that works whatever folder Safari is started from.
+        load_dotenv(SAFARI_ENV_PATH, override=False)
     else:
         load_dotenv(dotenv_path=Path(dotenv_path), override=False)
     source = dict(os.environ if environ is None else environ)

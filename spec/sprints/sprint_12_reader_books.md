@@ -18,7 +18,7 @@ Make it easy to discover a good public-domain book and settle in to read it: bro
 - **EPUB reading:** open `.epub` (zip of XHTML) with the standard library (`zipfile` + an HTML-to-text pass): chapters from the table of contents, paragraphs, italics/bold as terminal styles, footnotes as numbered notes. No new dependency. Works for Gutenberg's and Standard Ebooks' EPUBs and any DRM-free EPUB the maintainer has.
 - **Standard Ebooks:** carefully edited, beautifully typeset public-domain books. Add it as a catalog source (browse new releases and subjects; download EPUB). **Check their current access terms first:** individual downloads are free, but some feeds/bulk access have been limited to supporters; use only what's openly allowed and identify the client politely.
 - **Gutenberg, more robust:** keep gutendex but fall back to Gutenberg's own catalog/feeds when it fails, and say so instead of showing an empty list. Prefer EPUB downloads over plain text when available.
-- **Discovery screens:** "Most popular", "Recently added" (Standard Ebooks), "By subject" (a short, curated list: novels, science fiction, mysteries, history, philosophy, short stories), and search. Each entry: title, author, year, length (pages or reading hours).
+- **Discovery screens:** "Most popular", "Recently added" (Standard Ebooks), "By subject" (Science fiction, History, Action & adventure, Children's books), and search. Each entry: title, author, year, length (pages or reading hours).
 - **Reading comfort:** adjustable column width (default ~66 characters), paragraph spacing, remembered per book; "time left in chapter".
 
 ## Tasks
@@ -30,9 +30,9 @@ Make it easy to discover a good public-domain book and settle in to read it: bro
 - [ ] Live tests stay in `test_integration/` and skip cleanly when offline
 - [ ] Changelog; status log
 
-## Questions for the maintainer
+## Decisions
 
-1. Any subjects you'd like on the discovery menu by default?
+- Discovery subjects (maintainer, 2026-12-05): **Science fiction, History, Action & adventure, Children's books.**
 
 ## Status log
 

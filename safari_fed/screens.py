@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import contextlib
+import webbrowser
 from datetime import datetime
 from textwrap import shorten, wrap
 
+from rich.text import Text
 from textual import events, work
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -13,9 +15,10 @@ from textual.containers import Container, Horizontal, VerticalScroll
 from textual.events import Key
 from textual.screen import ModalScreen, Screen
 from textual.timer import Timer
+from textual.visual import VisualType
 from textual.widgets import Static
 
-from safari_fed.feed_state import FeedRecord, SafariFeedState
+from safari_fed.feed_state import FeedItem, FeedRecord, OpmlDocument, SafariFeedState
 from safari_fed.opml import (
     DEFAULT_MAX_ACCOUNTS,
     DEFAULT_MAX_FEEDS,
@@ -76,6 +79,9 @@ NAVIGATION
 FOLDERS
   Tab / Shift+Tab   Cycle folders         H                 Home folder
   N                 Mentions folder       G                 Next folder
+  The timeline is newest first; a "last read" line marks where new posts end.
+  Moving past the bottom of Home loads older posts. Notices: favourites,
+  boosts, follows and other notifications (mentions have their own folder).
 
 ACTIONS
   C                 Compose new post      R                 Reply to post
@@ -83,6 +89,8 @@ ACTIONS
   M                 Toggle bookmark       X                 Toggle read/unread
   D                 Toggle deferred       U                 Sync from Mastodon
   W                 Export to Writer      O                 Export OPML feeds
+  V                 Show/hide CW text     L (then 1-9)      Open link or media
+  P                 Open post in browser
   ~                 Run macro → Draft
 
 ACCOUNTS
@@ -90,6 +98,14 @@ ACCOUNTS
 
 OTHER
   F1 / ?            This help screen      Ctrl+Q            Quit Safari Fed
+
+SETUP (no account yet? Fed shows a DEMO timeline until you add one)
+  Put these lines in ~/.safari/.env (or a .env where you start Safari):
+    MASTODON_ID_MAIN_BASE_URL=https://your.server
+    MASTODON_ID_MAIN_ACCESS_TOKEN=your-token
+  Token: on your server, Preferences > Development > New application
+  (scopes read and write), then copy "Your access token".
+  More accounts: same lines with another name, e.g. MASTODON_ID_WORK_...
 
 TEXTUAL FRAMEWORK (reserved)
   Ctrl+Q            Quit application      Ctrl+C            Copy text
@@ -129,6 +145,45 @@ FedHelpScreen {
 """
 
 
+# Mastodon posts and feed titles are untrusted text: "[1]", "[link]" or a
+# backslash must never be read as Textual markup (that drops text or crashes).
+# Every Fed panel is a PlainStatic, which shows strings as plain Text. List
+# renderers mark the highlighted line with SELECTED instead of markup tags.
+SELECTED = "\x1e"
+
+
+def as_text(rendered: str) -> Text:
+    """Plain text, with lines starting with SELECTED shown in reverse video."""
+    text = Text()
+    for index, line in enumerate(rendered.split("\n")):
+        if index:
+            text.append("\n")
+        if line.startswith(SELECTED):
+            text.append(line[len(SELECTED) :], style="reverse")
+        else:
+            text.append(line)
+    return text
+
+
+def markup_or_plain(rendered: str) -> Text:
+    """For text that deliberately contains Rich markup (the feed reader's ANSI
+    mode). Falls back to plain text instead of crashing on bad markup.
+    TODO(sprint 13): build styled Text in the HTML converter instead."""
+    try:
+        return Text.from_markup(rendered)
+    except Exception:  # noqa: BLE001 - any markup error: show it plainly
+        return Text(rendered)
+
+
+class PlainStatic(Static):
+    """A Static that never parses strings as markup."""
+
+    def update(self, content: VisualType = "", *, layout: bool = True) -> None:
+        if isinstance(content, str):
+            content = as_text(content)
+        super().update(content, layout=layout)
+
+
 class FedHelpScreen(ModalScreen):
     """Full key-command reference for Safari Fed."""
 
@@ -136,9 +191,11 @@ class FedHelpScreen(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Container(id="fed-help-dialog"):
-            yield Static("=== SAFARI FED — KEY COMMANDS ===", id="fed-help-title")
-            yield Static(FED_HELP_CONTENT, id="fed-help-content")
-            yield Static("Press any key to close", id="fed-help-footer")
+            yield PlainStatic(
+                as_text("=== SAFARI FED — KEY COMMANDS ==="), id="fed-help-title"
+            )
+            yield PlainStatic(FED_HELP_CONTENT, id="fed-help-content")
+            yield PlainStatic(as_text("Press any key to close"), id="fed-help-footer")
 
     def on_key(self, event: events.Key) -> None:
         self.dismiss()
@@ -192,10 +249,16 @@ class FedOpmlLimitsScreen(ModalScreen[tuple[int, int] | None]):
 
     def compose(self) -> ComposeResult:
         with Container(id="fed-limits-dialog"):
-            yield Static("=== OPML EXPORT LIMITS ===", id="fed-limits-title")
-            yield Static("", id="fed-limits-accounts", classes="fed-limits-line")
-            yield Static("", id="fed-limits-feeds", classes="fed-limits-line")
-            yield Static(
+            yield PlainStatic(
+                as_text("=== OPML EXPORT LIMITS ==="), id="fed-limits-title"
+            )
+            yield PlainStatic(
+                as_text(""), id="fed-limits-accounts", classes="fed-limits-line"
+            )
+            yield PlainStatic(
+                as_text(""), id="fed-limits-feeds", classes="fed-limits-line"
+            )
+            yield PlainStatic(
                 "Tab switch fields | Enter export | Esc cancel",
                 id="fed-limits-hint",
             )
@@ -204,7 +267,7 @@ class FedOpmlLimitsScreen(ModalScreen[tuple[int, int] | None]):
         self._refresh_inputs()
 
     def _render_field(self, label: str, value: str, active: bool) -> str:
-        cursor = "[reverse] [/reverse]" if active else ""
+        cursor = "█" if active else ""
         return f"{label}: {value}{cursor}"
 
     def _refresh_inputs(self) -> None:
@@ -373,20 +436,22 @@ class SafariFedMainScreen(Screen[None]):
         self._spinner_frame: int = 0
         self._spinner_active: bool = False
         self._spinner_timer: Timer | None = None
+        self._picking_reference = False
+        self._loading_older = False
 
     def compose(self) -> ComposeResult:
-        yield Static("", id="fed-title")
-        yield Static("", id="fed-folders")
-        yield Static("", id="fed-accounts")
+        yield PlainStatic(as_text(""), id="fed-title")
+        yield PlainStatic(as_text(""), id="fed-folders")
+        yield PlainStatic(as_text(""), id="fed-accounts")
         with Horizontal(id="fed-body"):
             with Container(id="fed-sidebar"):
-                yield Static("", id="fed-sidebar-title")
-                yield Static("", id="fed-index")
+                yield PlainStatic(as_text(""), id="fed-sidebar-title")
+                yield PlainStatic(as_text(""), id="fed-index")
             with Container(id="fed-main"):
-                yield Static("", id="fed-detail-title")
-                yield Static("", id="fed-detail")
-        yield Static("", id="fed-command")
-        yield Static("", id="fed-status")
+                yield PlainStatic(as_text(""), id="fed-detail-title")
+                yield PlainStatic(as_text(""), id="fed-detail")
+        yield PlainStatic(as_text(""), id="fed-command")
+        yield PlainStatic(as_text(""), id="fed-status")
 
     def on_mount(self) -> None:
         self._refresh()
@@ -423,8 +488,20 @@ class SafariFedMainScreen(Screen[None]):
         if self.state.view_mode == "compose" and self._handle_compose_key(event):
             return
         key = event.key
+        if self._picking_reference:
+            self._open_reference_key(key)
+            return
         if key == "ctrl+q":
             self._quit_fed()
+            return
+        if key == "v":
+            self._toggle_cw()
+            return
+        if key == "l":
+            self._start_reference_pick()
+            return
+        if key == "p":
+            self._open_post_in_browser()
             return
         if key == "a":
             self.set_message(self.state.cycle_account(1))
@@ -443,6 +520,7 @@ class SafariFedMainScreen(Screen[None]):
         if key in {"down", "j"}:
             self.state.move_selection(1)
             self._refresh()
+            self._maybe_load_older()
             return
         if key == "pageup":
             self.state.move_selection(-5)
@@ -451,6 +529,7 @@ class SafariFedMainScreen(Screen[None]):
         if key == "pagedown":
             self.state.move_selection(5)
             self._refresh()
+            self._maybe_load_older()
             return
         if key == "tab":
             self.state.cycle_folder(1)
@@ -473,7 +552,9 @@ class SafariFedMainScreen(Screen[None]):
             self._refresh()
             return
         if key == "enter":
-            if self.state.current_post() is not None:
+            post = self.state.current_post()
+            if post is not None:
+                self.state.note_seen(post)
                 self.state.view_mode = "reader"
                 self.set_message("Opened post reader")
                 self._refresh()
@@ -687,10 +768,13 @@ class SafariFedMainScreen(Screen[None]):
     def _do_export_opml_worker(self, max_accounts: int, max_feeds: int) -> None:
         """Worker: discover followed feeds and write the OPML file."""
         try:
-            account_name = getattr(self.state.client, "account_name", "safari-fed")
+            client = self.state.client
+            if client is None:
+                return
+            account_name = getattr(client, "account_name", "safari-fed")
             output_path = default_opml_export_path(account_name)
             subscriptions = export_followed_feeds_to_opml(
-                self.state.client,
+                client,
                 output_path=output_path,
                 max_accounts=max_accounts,
                 max_feeds=max_feeds,
@@ -755,7 +839,85 @@ class SafariFedMainScreen(Screen[None]):
             self.set_message(message)
             self.notify(message, severity="error")
 
+    def _toggle_cw(self) -> None:
+        post = self.state.current_post()
+        if post is None or not post.cw_text:
+            self.set_message("This post has no content warning")
+            return
+        if post.post_id in self.state.cw_open:
+            self.state.cw_open.discard(post.post_id)
+        else:
+            self.state.cw_open.add(post.post_id)
+        self._refresh()
+
+    def _start_reference_pick(self) -> None:
+        post = self.state.current_post()
+        refs = post.references if post is not None else []
+        if not refs:
+            self.set_message("No links or media in this post")
+            return
+        if len(refs) == 1:
+            self._open_url(refs[0][1])
+            return
+        self._picking_reference = True
+        self.set_message(f"Open which? 1-{min(len(refs), 9)}  (Esc cancels)")
+
+    def _open_reference_key(self, key: str) -> None:
+        self._picking_reference = False
+        post = self.state.current_post()
+        refs = post.references if post is not None else []
+        if key.isdigit() and 1 <= int(key) <= len(refs):
+            self._open_url(refs[int(key) - 1][1])
+        else:
+            self.set_message("Cancelled")
+
+    def _open_post_in_browser(self) -> None:
+        post = self.state.current_post()
+        if post is None or not post.url:
+            self.set_message("This post has no web page")
+            return
+        self._open_url(post.url)
+
+    def _open_url(self, url: str) -> None:
+        if not url:
+            self.set_message("No address to open")
+            return
+        try:
+            opened = webbrowser.open(url)
+        except webbrowser.Error as exc:
+            opened = False
+            self.set_message(f"Could not open the browser: {exc}")
+            return
+        self.set_message(f"Opened {url}" if opened else f"No browser available: {url}")
+
+    def _maybe_load_older(self) -> None:
+        """At the bottom of Home, fetch the next page of older posts."""
+        state = self.state
+        if (
+            state.current_folder != "Home"
+            or state.client is None
+            or self._loading_older
+            or state.selected_index < len(state.visible_posts()) - 1
+        ):
+            return
+        self._loading_older = True
+        self.set_message("Loading older posts…")
+        self._load_older_worker()
+
+    @work(thread=True, exclusive=True, group="fed-older")
+    def _load_older_worker(self) -> None:
+        message = self.state.load_older()
+        self.app.call_from_thread(self._on_older_loaded, message)
+
+    def _on_older_loaded(self, message: str) -> None:
+        self._loading_older = False
+        self.set_message(message)
+        self._refresh()
+
     def _quit_fed(self) -> None:
+        problem = self.state.push_marker()
+        if problem:
+            self.notify(problem, severity="warning")
         self._persist_state()
         if hasattr(self.app, "quit_fed"):
             self.app.quit_fed()
@@ -792,13 +954,22 @@ class SafariFedMainScreen(Screen[None]):
             f"{self.state.mention_total()} mentions  "
             f"acct={self.state.account_label}  "
             f"view={self.state.view_mode.upper()}"
+            + (
+                "  DEMO: no account set up (F1 Setup)"
+                if self.state.active_account_id == "DEMO"
+                else ""
+            )
         )
 
     def _render_folders(self) -> str:
         parts: list[str] = []
         for folder in FOLDER_ORDER:
             label = f"[{folder}]" if folder == self.state.current_folder else folder
-            parts.append(f"{label}({self.state.folder_count(folder)})")
+            unread = self.state.folder_unread(folder)
+            count = self.state.folder_count(folder)
+            parts.append(
+                f"{label}({count}, {unread} new)" if unread else f"{label}({count})"
+            )
         return " Folders: " + "  ".join(parts) + "  Tab Cycle  U Sync  W Writer  O OPML"
 
     def _render_accounts(self) -> str:
@@ -827,7 +998,10 @@ class SafariFedMainScreen(Screen[None]):
             f" # F {hdr_author} Age    Bst Fav Preview",
             "-" * 92,
         ]
+        divider_at = self.state.first_read_index()
         for index, post in enumerate(posts, start=1):
+            if divider_at is not None and index - 1 == divider_at:
+                lines.append("─" * 30 + " last read " + "─" * 30)
             author = self._clip(f"{post.author} {post.handle}", 42)
             preview = self._clip(post.preview_text, 26)
             line = (
@@ -835,7 +1009,7 @@ class SafariFedMainScreen(Screen[None]):
                 f"{post.age:<6} {post.boosts:>3} {post.favourites:>3} {preview}"
             )
             if index - 1 == self.state.selected_index:
-                line = f"[reverse]{line}[/reverse]"
+                line = SELECTED + line
             lines.append(line)
         return "\n".join(lines)
 
@@ -861,6 +1035,39 @@ class SafariFedMainScreen(Screen[None]):
             return self._render_reader(post)
         return self._render_preview(post)
 
+    def _body_lines(self, post: FedPost, limit: int) -> list[str]:
+        """The post body, honouring content warnings, plus poll and references."""
+        lines: list[str] = []
+        if post.boosted_by:
+            lines.append(f"↻ boosted by {post.boosted_by}")
+        if post.notice:
+            lines.append(post.notice)
+        if post.cw_text and post.post_id not in self.state.cw_open:
+            lines += [f"CW: {post.cw_text}", "(hidden: press V to show)"]
+            return lines
+        if post.cw_text:
+            lines += [f"CW: {post.cw_text}", ""]
+        lines.extend(self._wrap_block(post.content_lines, width=86, limit=limit))
+        if post.poll_lines:
+            lines += ["", *post.poll_lines]
+        refs = post.references
+        if refs:
+            lines.append("")
+            lines += [f"[{n}] {label}" for n, (label, _url) in enumerate(refs, start=1)]
+            lines.append("L then a number opens it" if len(refs) > 1 else "L opens it")
+        state = "  ".join(
+            mark
+            for flag, mark in (
+                (post.favourited, "★ favourited"),
+                (post.boosted, "↻ boosted"),
+                (post.bookmarked, "⚑ bookmarked"),
+            )
+            if flag
+        )
+        if state:
+            lines += ["", state]
+        return lines
+
     def _render_preview(self, post: FedPost) -> str:
         lines = [
             f"Author: {post.handle}",
@@ -870,10 +1077,7 @@ class SafariFedMainScreen(Screen[None]):
             f"Tags: {' '.join(post.tags) if post.tags else '(none)'}",
             "-" * 86,
         ]
-        lines.extend(self._wrap_block(post.content_lines, width=86, limit=16))
-        if post.attachments:
-            lines.append("")
-            lines.extend(post.attachments)
+        lines.extend(self._body_lines(post, limit=16))
         return "\n".join(lines)
 
     def _render_reader(self, post: FedPost) -> str:
@@ -881,11 +1085,11 @@ class SafariFedMainScreen(Screen[None]):
             f"Post {self.state.selected_index + 1} of {len(self.state.visible_posts())}",
             f"Author:   {post.handle}",
             f"Posted:   {post.posted_at}",
-            f"CW:       {post.cw}",
+            f"CW:       {post.cw_text or 'none'}",
             f"Tags:     {' '.join(post.tags) if post.tags else 'none'}",
             "-" * 86,
         ]
-        lines.extend(self._wrap_block(post.content_lines, width=86, limit=24))
+        lines.extend(self._body_lines(post, limit=24))
         lines.extend(
             [
                 "-" * 86,
@@ -939,8 +1143,8 @@ class SafariFedMainScreen(Screen[None]):
         if self.state.view_mode == "thread":
             return " J/K Move  C Compose  R Reply  W Writer  O OPML  Esc Index  Tab Folder  F1 Help "
         if self.state.view_mode == "reader":
-            return " J/K Prev/Next  T Thread  C Compose  R Reply  W Writer  O OPML  Esc Index  F1 Help "
-        return " J/K Move  Enter View  C Compose  R Reply  B Boost  F Fav  W Writer  O OPML  F1 Help "
+            return " J/K Prev/Next  V CW  L Link  B Boost  F Fav  R Reply  C Compose  Esc Index  F1 Help "
+        return " J/K Move  Enter Read  U Sync  B Boost  F Fav  C Compose  R Reply  O OPML  F1 Help "
 
     def _flag(self, post: FedPost) -> str:
         if post.draft:
@@ -1059,24 +1263,24 @@ class SafariFeedMainScreen(Screen[None]):
         self._selected_index = 0
         self._scroll_offset = 0
         self._digit_buffer = ""
-        self._digit_timer = None
+        self._digit_timer: Timer | None = None
         if not self.state.opml_documents:
             self.state.opml_documents = scan_opml_documents(self.state.config_dir)
 
     def compose(self) -> ComposeResult:
         config_dir = self.state.config_dir
-        yield Static(
+        yield PlainStatic(
             f"[{_STATUS_BAR_STYLE}]  SAFARI FEED — OPML LIBRARY  [/{_STATUS_BAR_STYLE}]"
         )
-        yield Static("", id="feed-library-summary")
+        yield PlainStatic(as_text(""), id="feed-library-summary")
         if not self.state.opml_documents:
-            yield Static(
+            yield PlainStatic(
                 f"  No OPML files found in {config_dir}\n"
                 "  Drop one or more *.opml files there, then press R to rescan."
             )
-        yield Static("", id="feed-opml-list")
-        yield Static("", id="feed-library-status")
-        yield Static(
+        yield PlainStatic(as_text(""), id="feed-opml-list")
+        yield PlainStatic(as_text(""), id="feed-library-status")
+        yield PlainStatic(
             f"[{_FOOTER_STYLE}]  Up/Down=Move  Enter=Open  R=Rescan  Q=Back  H=Help  [/{_FOOTER_STYLE}]"
         )
 
@@ -1104,7 +1308,7 @@ class SafariFeedMainScreen(Screen[None]):
                 f" {document.modified_label:<16} {document.feed_count:>4} feeds"
             )
             if index == self._selected_index:
-                line = f"[reverse]{line}[/reverse]"
+                line = SELECTED + line
             rows.append(line)
         visible_height = self.query_one("#feed-opml-list").size.height
         self._scroll_offset = _scroll_to_cursor(
@@ -1122,7 +1326,7 @@ class SafariFeedMainScreen(Screen[None]):
         else:
             self._selected_index = max(0, min(self._selected_index, count - 1))
 
-    def _selected_document(self):
+    def _selected_document(self) -> OpmlDocument | None:
         if 0 <= self._selected_index < len(self.state.opml_documents):
             return self.state.opml_documents[self._selected_index]
         return None
@@ -1234,16 +1438,18 @@ class SafariFeedListScreen(Screen[None]):
         self._selected_index = state.current_feed_index
         self._scroll_offset = 0
         self._digit_buffer = ""
-        self._digit_timer = None
+        self._digit_timer: Timer | None = None
 
     def compose(self) -> ComposeResult:
         title = self.state.current_opml.filename if self.state.current_opml else "OPML"
-        yield Static(f"[{_STATUS_BAR_STYLE}]  FEEDS — {title}  [/{_STATUS_BAR_STYLE}]")
+        yield PlainStatic(
+            f"[{_STATUS_BAR_STYLE}]  FEEDS — {title}  [/{_STATUS_BAR_STYLE}]"
+        )
         if not self.state.feeds:
-            yield Static("  No feeds in this OPML file.")
-        yield Static("", id="feed-list")
-        yield Static(f"  {self.state.status_message}", id="feed-list-status")
-        yield Static(
+            yield PlainStatic(as_text("  No feeds in this OPML file."))
+        yield PlainStatic(as_text(""), id="feed-list")
+        yield PlainStatic(f"  {self.state.status_message}", id="feed-list-status")
+        yield PlainStatic(
             f"[{_FOOTER_STYLE}]  Up/Down=Move  Enter=Open Feed  F=Fetch  A=Fetch All  R=Refresh List  Q=Back  [/{_FOOTER_STYLE}]"
         )
 
@@ -1269,7 +1475,7 @@ class SafariFeedListScreen(Screen[None]):
                 f" {feed.domain[:18]:<18} {feed.unread_count:>4} unread  {feed.last_fetched or 'never':<16}"
             )
             if index == self._selected_index:
-                line = f"[reverse]{line}[/reverse]"
+                line = SELECTED + line
             rows.append(line)
         visible_height = self.query_one("#feed-list").size.height
         self._scroll_offset = _scroll_to_cursor(
@@ -1421,13 +1627,13 @@ class SafariFeedReaderScreen(Screen[None]):
         self._last_item_index = -1
 
     def compose(self) -> ComposeResult:
-        yield Static("", id="feed-reader-header")
+        yield PlainStatic(as_text(""), id="feed-reader-header")
         with Horizontal(id="feed-reader-body"):
-            yield Static("", id="feed-reader-index")
+            yield PlainStatic(as_text(""), id="feed-reader-index")
             with VerticalScroll(id="feed-reader-detail-scroll"):
-                yield Static("", id="feed-reader-detail")
-        yield Static("", id="feed-reader-status")
-        yield Static(
+                yield PlainStatic(as_text(""), id="feed-reader-detail")
+        yield PlainStatic(as_text(""), id="feed-reader-status")
+        yield PlainStatic(
             f"[{_FOOTER_STYLE}]  Up/Down=Move  Enter=Read  M=Mark  F=Fetch Feed  O=Fetch Article  T=Feed/Fetched  V=Markdown/ANSI  PgUp/PgDn=Scroll  Q=Back  [/{_FOOTER_STYLE}]"
         )
 
@@ -1461,7 +1667,12 @@ class SafariFeedReaderScreen(Screen[None]):
             f"{feed.fetch_status or 'NEVER'}  [/{_STATUS_BAR_STYLE}]"
         )
         self.query_one("#feed-reader-index", Static).update(self._render_index(feed))
-        self.query_one("#feed-reader-detail", Static).update(self._render_detail(item))
+        detail = self._render_detail(item)
+        self.query_one("#feed-reader-detail", Static).update(
+            markup_or_plain(detail)
+            if self.state.render_mode.upper() == "ANSI"
+            else as_text(detail)
+        )
         self.query_one("#feed-reader-status", Static).update(
             f"  {self.state.status_message}"
         )
@@ -1477,7 +1688,7 @@ class SafariFeedReaderScreen(Screen[None]):
             title = item.title[:34]
             line = f" {index:>2} {unread} {published:<18} {title}"
             if index - 1 == self.state.current_item_index:
-                line = f"[reverse]{line}[/reverse]"
+                line = SELECTED + line
             rows.append(line)
         # Scroll to keep cursor visible (account for 2 header lines)
         visible_height = self.query_one("#feed-reader-index").size.height - len(header)
@@ -1487,7 +1698,7 @@ class SafariFeedReaderScreen(Screen[None]):
         visible = rows[self._index_scroll : self._index_scroll + max(1, visible_height)]
         return "\n".join(header + visible)
 
-    def _render_detail(self, item) -> str:
+    def _render_detail(self, item: FeedItem | None) -> str:
         if item is None:
             return "No article selected."
         body = render_entry_source(
@@ -1654,4 +1865,7 @@ def _save_item_state(state: SafariFeedState) -> None:
         feed.unread_count = sum(1 for item in feed.items if item.unread)
     payload["render_mode"] = state.render_mode
     payload["content_source"] = state.content_source
-    save_feed_preferences(payload)
+    try:
+        save_feed_preferences(payload)
+    except OSError as exc:
+        state.status_message = f"Could not save read state: {exc}"

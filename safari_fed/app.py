@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import tempfile
@@ -37,7 +38,7 @@ def _load_fed_cache() -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         return {}
 
 
@@ -46,77 +47,36 @@ def _save_fed_cache(data: dict) -> None:
 
 
 def _posts_to_cache(posts: list[FedPost]) -> list[dict]:
-    """Serialize a list of FedPost objects to JSON-safe dicts."""
+    """Serialize posts to JSON-safe dicts (every FedPost field, tuples as lists)."""
+
     result = []
     for post in posts:
-        result.append(
-            {
-                "post_id": post.post_id,
-                "author": post.author,
-                "handle": post.handle,
-                "posted_at": post.posted_at,
-                "age": post.age,
-                "content_lines": post.content_lines,
-                "preview_text": post.preview_text,
-                "thread_title": post.thread_title,
-                "thread_lines": list(post.thread_lines),
-                "boosts": post.boosts,
-                "favourites": post.favourites,
-                "replies": post.replies,
-                "tags": list(post.tags),
-                "flags": list(post.flags),
-                "attachments": list(post.attachments),
-                "visibility": post.visibility,
-                "cw": post.cw,
-                "unread": post.unread,
-                "bookmarked": post.bookmarked,
-                "mention": post.mention,
-                "direct": post.direct,
-                "draft": post.draft,
-                "sent": post.sent,
-                "deferred": post.deferred,
-            }
-        )
+        item: dict = {}
+        for f in dataclasses.fields(post):
+            value = getattr(post, f.name)
+            item[f.name] = list(value) if isinstance(value, tuple) else value
+        result.append(item)
     return result
 
 
 def _posts_from_cache(data: list) -> list[FedPost]:
-    """Deserialize cached post dicts back to FedPost objects."""
+    """Deserialize cached posts; unknown keys are ignored, missing ones take defaults."""
+
+    names = {f.name: f for f in dataclasses.fields(FedPost)}
+    tuple_fields = {
+        name for name, f in names.items() if str(f.type).startswith("tuple")
+    }
     posts = []
     for item in data:
         if not isinstance(item, dict):
             continue
+        values = {k: v for k, v in item.items() if k in names}
+        for name in tuple_fields & values.keys():
+            values[name] = tuple(values[name] or ())
         try:
-            posts.append(
-                FedPost(
-                    post_id=item.get("post_id", ""),
-                    author=item.get("author", ""),
-                    handle=item.get("handle", ""),
-                    posted_at=item.get("posted_at", ""),
-                    age=item.get("age", ""),
-                    content_lines=item.get("content_lines", []),
-                    preview_text=item.get("preview_text", ""),
-                    thread_title=item.get("thread_title", ""),
-                    thread_lines=tuple(item.get("thread_lines", [])),
-                    boosts=item.get("boosts", 0),
-                    favourites=item.get("favourites", 0),
-                    replies=item.get("replies", 0),
-                    tags=tuple(item.get("tags", [])),
-                    flags=tuple(item.get("flags", [])),
-                    attachments=tuple(item.get("attachments", [])),
-                    visibility=item.get("visibility", "Public"),
-                    cw=item.get("cw", "none"),
-                    unread=item.get("unread", True),
-                    bookmarked=item.get("bookmarked", False),
-                    mention=item.get("mention", False),
-                    direct=item.get("direct", False),
-                    draft=item.get("draft", False),
-                    sent=item.get("sent", False),
-                    deferred=item.get("deferred", False),
-                )
-            )
-        except Exception:
-            continue
+            posts.append(FedPost(**values))
+        except TypeError, ValueError:
+            continue  # an entry from an incompatible version: skip it
     return posts
 
 

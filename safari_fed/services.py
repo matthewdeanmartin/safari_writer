@@ -405,7 +405,7 @@ def load_feed_preferences() -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         return {}
 
 
@@ -435,7 +435,7 @@ def load_cached_article(url: str) -> FeedArticle | None:
         return None
     try:
         payload = json.loads(cache_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         return None
     article = FeedArticle(**payload)
     if article.status == "ONLINE":

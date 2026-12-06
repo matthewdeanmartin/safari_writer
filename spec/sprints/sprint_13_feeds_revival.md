@@ -1,11 +1,11 @@
-# Sprint 13: Feeds revival: clean articles, a long-form starter list, save to library
+# Sprint 13: Feeds revival: solid OPML import, readable articles, save to library
 
 **Epic:** 4, Reading, long form (`spec/ROADMAP.md`)
 **Status:** Not started (after sprint 12)
 
 ## Goal
 
-Make RSS worth coming back to: subscribing is easy, new long-form articles arrive as clean readable text (not tag soup), and anything worth keeping can be saved to the reading library next to books.
+Make RSS worth coming back to: your OPML imports cleanly, new long-form articles arrive as clean readable text (not tag soup), and anything worth keeping can be saved to the reading library next to books.
 
 ## Context
 
@@ -14,27 +14,23 @@ Make RSS worth coming back to: subscribing is easy, new long-form articles arriv
 
 ## Design
 
-- **Subscribe by URL:** paste a site or feed URL; Fed finds the feed (`<link rel="alternate">`) and adds it. OPML import/export stays.
-- **Clean article text:** extract the main article from a web page (drop menus, ads, footers). Options, in order of preference under the wheels-only / Python 3.15 rule:
-  1. a pure-Python extractor (readability-style scoring over the existing HTML parser), written here;
-  2. a library such as `trafilatura` **only if** `scripts/audit_wheels.py` shows wheels for all its native dependencies (e.g. `lxml`) on 3.15.
-- **Long-form starter list:** an optional OPML of long-form writers and magazines the maintainer picks (see question), offered on first run. Not hard-coded opinions.
+- **Subscriptions come from OPML import only** (exists today; make it solid). Choosing what to subscribe to, and subscribe-by-URL, are out of scope (maintainer, 2026-12-05).
+- **Clean article text:** the maintainer is building an article extractor in another project, to be shared by all their side projects (decided 2026-12-05). Use it when it is published; until then keep the existing basic HTML-to-text conversion. Don't write a second extractor here. Keep the call behind one function so swapping it in is a one-line change.
 - **Save to library:** a key saves the clean article into Safari Reader's library (title, author, site, date, text), where it gets bookmarks, progress and resume like a book. Because modules may not import each other, the library's file format moves to `safari_core` (a small "library" module both use), or the shell wires the save action; decide at the start.
 - **Unread handling:** unread counts per feed, "mark all read", next-unread across feeds.
 
 ## Tasks
 
-- [ ] Decide the extractor (check wheels first); implement and test on saved HTML fixtures
-- [ ] Subscribe by URL (feed discovery)
+- [ ] One `extract_article(html, url)` function wrapping today's converter (swap in the maintainer's extractor library when it exists); tests on saved HTML fixtures
+- [ ] OPML import: robust to real-world files (nested outlines, missing titles, duplicates); clear report
 - [ ] Shared library format in `safari_core`; "save article" from the feed reader; articles open in Reader
 - [ ] Unread counts, mark all read, next unread across feeds
-- [ ] Starter OPML (from the maintainer's list), offered once
 - [ ] Mark the feed reader active in `spec/90_rss_reader.md`; changelog; status log
 
-## Questions for the maintainer
+## Decisions
 
-1. Which blogs, newsletters or magazines would you want in the starter list? (Even five names is enough to start.)
-2. Should saved articles go into the same library as books, or a separate "Articles" shelf in it? Proposed: same library, separate shelf.
+- Maintainer (2026-12-05): OPML import is enough; no starter list, no subscribe-by-URL. Article extraction comes from the maintainer's separate extractor project.
+- Saved articles: same library as books, on a separate "Articles" shelf (proposed default; change if asked).
 
 ## Status log
 

@@ -7,6 +7,8 @@ CORE_MODULE := safari_core
 SHELL_MODULE := safari_shell
 # The Writer app as shipped: the writer module plus the shared core and the suite shell.
 WRITER_APP := $(WRITER_MODULE) $(CORE_MODULE) $(SHELL_MODULE)
+# Modules under active development (not frozen); `make mypy` / `make check` type-check these.
+ACTIVE_MYPY = -p $(WRITER_MODULE) -p $(CORE_MODULE) -p $(SHELL_MODULE) -p $(BASE_MODULE) -p $(DOS_MODULE) -p $(FED_MODULE)
 DOS_MODULE := safari_dos
 CHAT_MODULE := safari_chat
 BASE_MODULE := safari_base
@@ -292,7 +294,7 @@ pylint-reader:
 pylint-reader-verbose:
 	@uv run pylint $(PYLINT_VERBOSE_FLAGS) $(READER_MODULE)
 
-mypy: mypy-writer ## Type-check the Writer app: writer, core, shell (mypy-all: every module)
+mypy: mypy-writer ## Type-check active modules: writer, core, shell, base, dos, fed (mypy-all: every module)
 
 mypy-verbose: mypy-writer-verbose
 
@@ -301,10 +303,10 @@ mypy-all: mypy-writer mypy-dos mypy-chat mypy-base mypy-fed mypy-asm mypy-repl m
 mypy-all-verbose: mypy-writer-verbose mypy-dos-verbose mypy-chat-verbose mypy-base-verbose mypy-fed-verbose mypy-asm-verbose mypy-repl-verbose mypy-reader-verbose mypy-slides-verbose mypy-view-verbose mypy-basic-verbose
 
 mypy-writer:
-	@uv run mypy $(MYPY_DEFAULT_FLAGS) -p $(WRITER_MODULE) -p $(CORE_MODULE) -p $(SHELL_MODULE)
+	@uv run mypy $(MYPY_DEFAULT_FLAGS) $(ACTIVE_MYPY)
 
 mypy-writer-verbose:
-	@uv run mypy $(MYPY_DEFAULT_FLAGS) $(MYPY_VERBOSE_FLAGS) -p $(WRITER_MODULE) -p $(CORE_MODULE) -p $(SHELL_MODULE)
+	@uv run mypy $(MYPY_DEFAULT_FLAGS) $(MYPY_VERBOSE_FLAGS) $(ACTIVE_MYPY)
 
 mypy-dos:
 	@uv run mypy $(MYPY_DEFAULT_FLAGS) -p $(DOS_MODULE)

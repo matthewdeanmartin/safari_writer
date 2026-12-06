@@ -169,7 +169,7 @@ def test_opml_screen_arrow_keys_move_selection(tmp_path):
 
 
 def test_reader_screen_uses_reverse_highlight(tmp_path):
-    """Reader screen highlights the selected item with [reverse] markup."""
+    """Reader screen highlights the selected item in reverse video."""
     state = SafariFeedState(config_dir=tmp_path)
     from safari_fed.feed_state import FeedItem
 
@@ -197,13 +197,26 @@ def test_reader_screen_uses_reverse_highlight(tmp_path):
         async with app.run_test() as pilot:
             await pilot.pause()
             assert isinstance(app.screen, SafariFeedReaderScreen)
-            # The index pane should contain [reverse] markup for highlighting
-            from textual.widgets import Static
+            # The selected item is drawn in reverse video, without markup.
+            from safari_fed.screens import as_text
 
-            _index_widget = app.screen.query_one("#feed-reader-index", Static)
-            # The render uses Rich markup — the underlying _content should have reverse
-            rendered = app.screen._render_index(state.current_feed())
-            assert "[reverse]" in rendered
-            assert "First Post" in rendered
+            text = as_text(app.screen._render_index(state.current_feed()))
+            reversed_text = "".join(
+                text.plain[span.start : span.end]
+                for span in text.spans
+                if "reverse" in str(span.style)
+            )
+            assert "First Post" in reversed_text
+            assert "Second Post" not in reversed_text
 
     asyncio.run(run())
+
+
+def test_untrusted_text_is_never_markup() -> None:
+    """Post and feed text like "[1]", "[Insert]" or backslashes shows verbatim."""
+    from safari_fed.screens import SELECTED, as_text
+
+    backslash = chr(92)
+    tricky = f"see [1] [link] [Insert] a [ b ] C:{backslash}temp{backslash}"
+    text = as_text(tricky + "\n" + SELECTED + tricky)
+    assert text.plain == tricky + "\n" + tricky

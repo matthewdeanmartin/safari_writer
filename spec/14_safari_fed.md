@@ -1,4 +1,5 @@
-> **Status: FROZEN** (since 2026-12-05). This module is kept, not abandoned, but it is not evolving during the current epic. Only mechanical changes needed to keep it building and passing tests are allowed. See `spec/ROADMAP.md`.
+> **Status: ACTIVE** (Epic 3, from sprint 08, 2026-12-05): the Mastodon client. The plan is `spec/ROADMAP.md` Epic 3 and sprints 08-11; this file is the original vision.
+> **As built so far:** sprint 08 (health) and sprint 09 (timeline: read marker, Notices folder, CW/links/media/polls, V/L/P keys); see those sprint files for details and the carry-forward list.
 
 # Safari-Mastodon Concept
 

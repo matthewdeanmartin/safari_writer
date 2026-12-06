@@ -18,16 +18,9 @@ Run just this module::
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterator
 
 import pytest
-
-if sys.version_info < (3, 13):
-    pytest.skip(
-        "mastodon_mock requires Python >= 3.13; skipping fed mock integration suite",
-        allow_module_level=True,
-    )
 
 pytest.importorskip(
     "mastodon_mock",
@@ -147,7 +140,7 @@ def test_mention_notification_is_flagged(
 def test_reblog_is_rendered_with_boosted_by(
     fed_client: SafariFedClient, friend_client: SafariFedClient
 ) -> None:
-    """A boost in the home timeline renders the 'Boosted by @…' prefix.
+    """A boost in the home timeline records who boosted it (shown as "↻ boosted by").
 
     Drives the nested-reblog payload branch of _status_payload against a reblog
     row the mock actually creates.
@@ -156,12 +149,10 @@ def test_reblog_is_rendered_with_boosted_by(
     friend_client.reblog(mine.post_id)
 
     result = fed_client.fetch_sync_result(limit=40)
-    boosted = [
-        post
-        for post in result.posts
-        if any("Boosted by @friend" in line for line in post.content_lines)
-    ]
-    assert boosted, "friend's boost should render with a 'Boosted by' prefix"
+    boosted = [post for post in result.posts if post.boosted_by == "@friend"]
+    assert boosted, "friend's boost should carry boosted_by"
+    # The body is the original post; the boost is no longer written into it.
+    assert any("original to be boosted" in line for line in boosted[0].content_lines)
 
 
 def test_direct_visibility_is_flagged_private(fed_client: SafariFedClient) -> None:
@@ -202,9 +193,10 @@ def test_send_post_with_spoiler_text(fed_client: SafariFedClient) -> None:
     sent = fed_client.send_post(
         "the spoiler body", visibility="public", spoiler_text="CW here"
     )
-    # safari_fed prefixes the content-warning into the rendered lines.
+    # The content warning is kept apart from the body, which stays hidden until V.
     assert sent.cw == "CW here"
-    assert any("CW: CW here" in line for line in sent.content_lines)
+    assert sent.cw_text == "CW here"
+    assert not any("CW here" in line for line in sent.content_lines)
 
 
 def test_favourite_then_reblog(

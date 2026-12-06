@@ -40,7 +40,7 @@ Recurring procedures (upgrades, releases, audits) are in [`ops/`](../ops/README.
 | [12_safari_base.md](12_safari_base.md), [12_b_safari_base_screens.md](12_b_safari_base_screens.md), [12_c_safari_base_gap_analysis.md](12_c_safari_base_gap_analysis.md) | Safari Base (admin) and Safari File (card file) over `.dbf` tables | Active (Epic 2; sprints 04-06 supersede these where they differ) |
 | [18_safari_base_language.md](18_safari_base_language.md) | Safari Base language interpreter | Active as the admin command line; `.prg` programs out of scope for now |
 | [11_ai_chat.md](11_ai_chat.md) | Safari Chat | Frozen |
-| [14_safari_fed.md](14_safari_fed.md), [90_rss_reader.md](90_rss_reader.md) | Safari Fed (Mastodon, feeds) | Frozen; Mastodon thaws in Epic 3 (sprint 08), feeds in Epic 4 (sprint 13) |
+| [14_safari_fed.md](14_safari_fed.md), [90_rss_reader.md](90_rss_reader.md) | Safari Fed (Mastodon, feeds) | Mastodon: Active (Epic 3). Feed reader: frozen until sprint 13 |
 | [15_safari_basic.md](15_safari_basic.md), [19_basic_gets_functions.md](19_basic_gets_functions.md) | Safari BASIC and REPL | Frozen |
 | [17_reader.md](17_reader.md) | Safari Reader | Frozen; thaws in Epic 4 (sprint 12) |
 | [20_safari_asm.md](20_safari_asm.md) | Safari ASM | Frozen |

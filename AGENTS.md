@@ -20,7 +20,8 @@ A suite of retro (Atari 8-bit / Apple II office suite style) productivity tools:
 
 - **Active:** Writer, DOS, and the Writer sub-features (global format, proofreader, mail merge, print/export, i18n).
 - **Active (Epic 2):** Safari Base, as two front ends over the same `.dbf` tables: the dBase III Plus-style admin screen (`safari_base/admin/`) and Safari File, the card file (`safari_base/file/`). Storage is `.dbf` only, cp1252 (pre-UTF-8, on purpose). `.prg` programs are out of scope.
-- **Frozen:** Chat, Fed, Reader, View, Slides, ASM, REPL, BASIC. Only mechanical changes to keep them building and passing tests. No features, no refactors. Put findings in `spec/BACKLOG.md`.
+- **Active (Epic 3):** Safari Fed's Mastodon client (the feed reader inside `safari_fed` stays frozen until sprint 13).
+- **Frozen:** Chat, Reader, View, Slides, ASM, REPL, BASIC. Only mechanical changes to keep them building and passing tests. No features, no refactors. Put findings in `spec/BACKLOG.md`.
 
 ## Workflow
 

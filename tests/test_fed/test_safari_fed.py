@@ -999,7 +999,8 @@ def test_command_bar_shows_compose_in_reader():
     screen = SafariFedMainScreen(state)
     bar = screen._render_command_bar()
     assert "C Compose" in bar
-    assert "O OPML" in bar
+    assert "V CW" in bar
+    assert "L Link" in bar
 
 
 def test_command_bar_shows_compose_in_thread():
