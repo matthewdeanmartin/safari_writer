@@ -12,19 +12,17 @@ Safari Writer and its companion tools work with a mix of document, program, and 
 
 - **`.bas`** — Safari Basic source. Used for Writer/Fed macros and Safari REPL programs.
 - **`.asm`** — Safari ASM source. Used by the `safari-asm` interpreter and runnable from Safari DOS or the Writer editor.
-- **`.prg`** — Safari Base program files. These are dBASE-style scripts that Safari Base can edit with `MODIFY COMMAND` and execute with `DO`.
+- **`.prg`** — dBase-style program files. Run them from Safari DOS or with `python -m safari_base.lang run FILE.prg`; see [PRG Programs](prg_language.md).
 - **`.py`** — Python scripts. Safari DOS and the editor runner can launch these too.
 
 ## Safari Base data files
 
-Safari Base works with SQLite databases rather than a custom binary database format. Common file extensions include:
+Safari Base works with dBase III tables:
 
-- **`.db`**
-- **`.sqlite`**
-- **`.sqlite3`**
-- **`.db3`**
+- **`.dbf`** — the table.
+- **`.dbt`** — memo text for the table (long notes), kept next to the `.dbf`.
 
-You typically open these with `safari-base path\to\data.db`.
+Tables live in `~/.safari/base` by default. Open one with `safari-base path\to\table.dbf`.
 
 ## Editor highlighting
 
@@ -42,4 +40,4 @@ Safari Writer can also open many source-code and config files with syntax highli
 - **Safari DOS** can run `.bas`, `.asm`, `.prg`, and `.py`.
 - **Safari REPL** focuses on `.bas`.
 - **Safari ASM** focuses on `.asm`.
-- **Safari Base** opens SQLite databases and works with `.prg` programs.
+- **Safari Base** opens `.dbf` tables; Safari File keeps your contacts in `contacts.dbf`.

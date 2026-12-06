@@ -8,7 +8,7 @@ It is part of a suite of applications:
 - **Safari DOS**: A full-featured file manager.
 - **Safari Chat**: An ELIZA-style help assistant.
 - **Safari Fed**: A calm, keyboard-driven Mastodon client.
-- **Safari Base**: A dBASE-style SQLite shell for address-book and table work.
+- **Safari Base**: A dBase III Plus-style tool for `.dbf` tables, plus Safari File, a card file for your contacts.
 - **Safari Basic**: The shared Atari BASIC-compatible macro engine.
 - **Safari REPL**: A small Atari BASIC REPL and `.BAS` file runner.
 - **Safari Reader**: A keyboard-first book reader with a local library and Gutenberg catalog.

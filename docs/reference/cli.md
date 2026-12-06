@@ -85,4 +85,6 @@ If the requested deck does not exist yet, Safari Slides opens a blank unsaved de
 ## Safari Base
 
 - `safari-base`
-- `safari-base ADDRESS_BOOK.db`
+- `safari-base TABLE.dbf`
+- `safari-base file [TABLE.dbf]`
+- `safari-base import-contacts CONTACTS.csv`

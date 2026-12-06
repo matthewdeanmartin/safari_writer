@@ -10,14 +10,18 @@ safari-fed
 
 Optional flags:
 
-- `--folder HOME|Mentions|Bookmarks|Drafts|Sent|Deferred` — open a specific folder on launch.
+- `--folder Home|Mentions|Notices|Bookmarks|Drafts|Sent|Deferred` — open a specific folder on launch.
 - `--account NAME` — start with a configured Mastodon identity selected.
 
 If no Mastodon credentials are configured, Safari Fed opens in demo mode with a seeded local packet so you can explore the interface.
 
 ## Connecting to Mastodon
 
-Copy `.env.example` to `.env` and fill in your credentials.
+Put your account settings in `~/.safari/.env` (found whatever folder you start from) or in a `.env` file in the
+folder you start Safari from.
+
+To get an access token, go to Preferences > Development > New application on your Mastodon server, give it the `read`
+and `write` scopes, and copy "Your access token".
 
 **Single account (legacy pattern):**
 
@@ -40,12 +44,19 @@ MASTODON_DEFAULT_ID=MAIN
 
 Safari Fed organises posts into folders like a mail program:
 
-- **Home** — your main timeline.
+- **Home** — your main timeline, newest first.
 - **Mentions** — posts that mention you.
+- **Notices** — favourites, boosts, follows and other notifications, grouped per post.
 - **Bookmarks** — posts you have bookmarked.
 - **Drafts** — locally saved compose drafts.
 - **Sent** — posts you have sent this session.
 - **Deferred** — posts you have pushed aside for later.
+
+## Where you left off
+
+Safari Fed uses Mastodon's shared "last read" position, so it agrees with your phone and web apps. Posts newer than it
+are marked new, a "last read" line shows where they end, and each folder shows how many posts are new. Reading a post
+moves the position forward. Moving past the bottom of Home loads older posts.
 
 ## Navigation
 
@@ -67,8 +78,11 @@ Safari Fed organises posts into folders like a mail program:
 
 - **C** — compose a new post.
 - **R** — reply to the selected post.
-- **B** — boost the selected post.
-- **F** — favourite the selected post.
+- **B** — boost the selected post (again to undo).
+- **F** — favourite the selected post (again to undo).
+- **V** — show or hide the text behind a content warning.
+- **L** — open a link or media item from the post (L then 1-9 when there are several).
+- **P** — open the post in your web browser.
 - **M** — toggle bookmark on the selected post.
 - **X** — toggle the post between read and unread.
 - **D** — defer the post to the Deferred folder.

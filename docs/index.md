@@ -14,7 +14,7 @@ All thing we do with files
 - **Safari View**: A retro image viewer and renderer.
 
 Data for Mail Merge Support
-- **Safari Base**: A dBASE-style SQLite shell for address-book and table work.
+- **Safari Base**: A dBase III Plus-style tool for `.dbf` tables, plus Safari File, a card file for your contacts.
 
 Macro Support
 - **Safari ASM**: An assembly-flavored interpreter for `.asm` programs.

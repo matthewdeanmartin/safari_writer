@@ -62,7 +62,7 @@ help: ## List the jobs (this screen)
 	lint lint-verbose lint-all lint-all-verbose lint-writer lint-writer-verbose lint-dos lint-dos-verbose lint-chat lint-chat-verbose lint-fed lint-fed-verbose lint-reader lint-reader-verbose \
 	lint-ruff lint-ruff-verbose lint-ruff-all lint-ruff-all-verbose lint-ruff-writer lint-ruff-writer-verbose lint-ruff-dos lint-ruff-dos-verbose lint-ruff-chat lint-ruff-chat-verbose lint-ruff-fed lint-ruff-fed-verbose lint-ruff-reader lint-ruff-reader-verbose \
 	pylint pylint-verbose pylint-all pylint-all-verbose pylint-writer pylint-writer-verbose pylint-dos pylint-dos-verbose pylint-chat pylint-chat-verbose pylint-fed pylint-fed-verbose pylint-reader pylint-reader-verbose \
-	mypy mypy-verbose mypy-all mypy-all-verbose mypy-writer mypy-writer-verbose mypy-dos mypy-dos-verbose mypy-chat mypy-chat-verbose mypy-base mypy-base-verbose mypy-fed mypy-fed-verbose mypy-asm mypy-asm-verbose mypy-repl mypy-repl-verbose mypy-reader mypy-reader-verbose mypy-slides mypy-slides-verbose mypy-view mypy-view-verbose mypy-basic mypy-basic-verbose \
+	mypy mypy-verbose mypy-platforms mypy-all mypy-all-verbose mypy-writer mypy-writer-verbose mypy-dos mypy-dos-verbose mypy-chat mypy-chat-verbose mypy-base mypy-base-verbose mypy-fed mypy-fed-verbose mypy-asm mypy-asm-verbose mypy-repl mypy-repl-verbose mypy-reader mypy-reader-verbose mypy-slides mypy-slides-verbose mypy-view mypy-view-verbose mypy-basic mypy-basic-verbose \
 	format format-verbose format-all format-all-verbose format-writer format-writer-verbose format-dos format-dos-verbose format-chat format-chat-verbose format-fed format-fed-verbose format-reader format-reader-verbose \
 	publish publish-verbose
 
@@ -297,6 +297,17 @@ pylint-reader-verbose:
 mypy: mypy-writer ## Type-check active modules: writer, core, shell, base, dos, fed (mypy-all: every module)
 
 mypy-verbose: mypy-writer-verbose
+
+# CI type-checks on Linux and macOS too; mypy follows sys.platform checks, so
+# Windows-only code (ctypes.windll) can pass here and fail there. This checks
+# the active modules as each platform, from any machine.
+MYPY_PLATFORMS := win32 linux darwin
+
+mypy-platforms: ## Type-check active modules as Windows, Linux and macOS (what CI sees)
+	@for platform in $(MYPY_PLATFORMS); do \
+		echo "mypy --platform $$platform"; \
+		uv run mypy $(MYPY_DEFAULT_FLAGS) --platform $$platform $(ACTIVE_MYPY) || exit 1; \
+	done
 
 mypy-all: mypy-writer mypy-dos mypy-chat mypy-base mypy-fed mypy-asm mypy-repl mypy-reader mypy-slides mypy-view mypy-basic
 

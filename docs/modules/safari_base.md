@@ -1,60 +1,72 @@
-# Safari Base
+# Safari Base and Safari File
 
-Safari Base is a dBASE-style shell for browsing and updating SQLite-backed data. In the Safari Writer main menu it appears as **Base (Address Book)**.
+Safari Base works with dBase III (`.dbf`) tables, the same files dBase III Plus, FoxPro and many other programs read.
+Tables live in `~/.safari/base` unless you open one somewhere else.
 
-## Starting Safari Base
+It has two faces on the Safari Writer main menu:
+
+- **B: Base (dBase III Plus)**, a dot-prompt command line with the ASSIST menus, for any table.
+- **Y: Safari File (Your Contacts)**, a simple card file for your contacts.
+
+## Starting it
 
 ```bash
-safari-base
-safari-base address_book.db
+safari-base                      # the command line, in ~/.safari/base
+safari-base contacts.dbf         # open a table (its folder becomes the working folder)
+safari-base file                 # the card file
+safari-base import-contacts contacts.csv   # import a Google Contacts CSV export
 ```
 
-If you do not pass a database path, Safari Base starts with an in-memory session.
+## Safari File
 
-Safari Base expects SQLite databases. Common filenames include `address_book.db`, `contacts.sqlite`, or other standard SQLite extensions such as `.db`, `.sqlite`, `.sqlite3`, and `.db3`.
+Type to find a contact, Enter to open one, and edit fields in place. Ins adds a contact, Del deletes one, and F9 imports
+a Google Contacts CSV.
 
-## Current Workflow
+### Importing Google Contacts
 
-Safari Base is currently centered on a single-screen shell:
+Export your contacts from Google Contacts as a "Google CSV" file, then press F9 in Safari File or run
+`safari-base import-contacts FILE.csv`. This creates `contacts.dbf` in `~/.safari/base`.
 
-- Browse the current table.
-- Inspect table structure.
-- Switch between tables.
-- Append records.
-- Use the Assist menu for classic dBASE-style command shortcuts.
+dBase III fields are short (at most 254 characters) and can't hold every character. Anything that doesn't fit, such as
+a third e-mail address or a long note, is kept in the contact's "Other details" note, and characters dBase can't store
+are shown as `?`. The import is one-time: it doesn't sync with Google.
 
-## Important Keys
+## The command line
 
-- **F1** — Show built-in help.
-- **F6** — Show table structure.
-- **F7** — Show tables.
-- **F8** — Return to browse mode.
-- **F10 / F2** — Open the Assist menu.
-- **F3 / Ctrl + A** — Start append mode.
-- **Insert** — Toggle insert mode.
-- **CapsLock / F9** — Toggle caps mode.
-- **Esc** — Return to browse mode, clear the prompt, or quit if the prompt is empty.
-- **Ctrl + Q** — Quit Safari Base immediately.
+Commands can be shortened to four letters, as in dBase.
 
-## Commands and `.prg` programs
+| Command | What it does |
+| --- | --- |
+| `USE name` | Open a table (`name.dbf` in the data folder) |
+| `LIST [fields] [FOR cond]` | List records |
+| `DISPLAY [fields]` | Show the current record |
+| `LIST STRUCTURE` | Show the fields and widths |
+| `GO n`, `GO TOP`, `GO BOTTOM`, `SKIP [n]` | Move the record pointer |
+| `LOCATE FOR cond`, `CONTINUE` | Find records |
+| `REPLACE field WITH value` | Change the current record |
+| `DELETE`, `RECALL`, `PACK` | Mark, unmark and remove deleted records |
+| `APPEND`, `APPEND BLANK` | Add records (with a form, or empty) |
+| `EDIT [n]` | Change records with a form |
+| `BROWSE` | A grid of all records |
+| `COUNT [FOR cond]`, `? expression` | Count, or work something out |
+| `CREATE TABLE name (NAME C(20), AGE N(3,0), ...)` | Make a new table |
+| `ASSIST` | The menus (also F2) |
+| `QUIT` | Leave Safari Base |
 
-Safari Base supports interactive shell commands plus dBASE-style program files:
+## Keys
 
-- `HELP`, `?`, `COMMANDS`
-- `BROWSE`, `LIST`, `DISPLAY`
-- `TABLES`, `USE <table>`, `STRUCT`
-- `APPEND`, `EDIT`, `DELETE`, `ASSIST`
-- `MODIFY COMMAND <file>` — Open or create a `.prg` program in the full-screen editor.
-- `DO <file>` — Run a `.prg` program.
+- **F1**: help. **F2**: the ASSIST menus.
+- **Up / Down** on the command line recall earlier commands; **PgUp / PgDn** scroll; **Esc** clears the line. Esc never
+  quits: type `QUIT`.
+- In BROWSE and the forms, the arrow keys move, typing edits, **F10** saves, **Ctrl+U** deletes or recalls a record,
+  and **Esc** goes back (asking first if something changed). **Enter** on a memo field opens the editor.
 
-If you omit the extension, Safari Base resolves program filenames as `.prg` automatically.
+## Mail merge
 
-## What `.prg` means here
+Safari Writer's Mail Merge can use a `.dbf` table as its data: press **D** in Mail Merge and pick one, such as your
+contacts. See [Safari Writer](safari_writer.md).
 
-`.prg` files are Safari Base program files: plain-text dBASE-style scripts stored next to your database or in the current working directory. They are not SQLite database files themselves.
+## Programs
 
-Use them when you want repeatable table workflows such as setup scripts, reports, and small data-entry helpers. See the dedicated reference page: [PRG Programs](../reference/prg_language.md).
-
-## Current Notes
-
-Some classic dBASE-style commands are still placeholders, so Safari Base is best treated as an early but usable table browser and data-entry shell rather than a full clone.
+`.prg` programs are not run from the Safari Base screen. See [PRG Programs](../reference/prg_language.md) for the
+separate runner.

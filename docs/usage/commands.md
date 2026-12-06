@@ -18,7 +18,6 @@ Safari Writer is designed for fast, keyboard-driven editing.
 ## Selection & Editing
 
 - **Insert** — Toggle Insert / Type-over mode.
-- **Caps Lock** — Toggle uppercase / lowercase entry mode.
 - **Shift + F3** — Toggle the case of the character at the cursor.
 - **Ctrl + X / C / V** — Cut, Copy, and Paste.
 - **Backspace / Delete** — Delete characters or selections.

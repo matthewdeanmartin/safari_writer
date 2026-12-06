@@ -36,7 +36,7 @@ Once installed, these entry points are available from your shell:
 - `safari-writer` — Start the word processor and main suite hub.
 - `safari-dos` — Open the file browser and launcher.
 - `safari-chat` — Open the bundled help assistant.
-- `safari-base` — Launch the dBASE-style SQLite shell.
+- `safari-base` — Launch the dBase III Plus-style tool for `.dbf` tables (`safari-base file` opens the contacts card file).
 - `safari-fed` — Launch the Mastodon client.
 - `safari-asm` — Run a Safari ASM program from a file or stdin.
 - `safari-repl` — Open the Atari BASIC REPL and file runner.
@@ -50,7 +50,7 @@ Once installed, these entry points are available from your shell:
 ```bash
 safari-writer
 safari-dos browse C:\work
-safari-base address_book.db
+safari-base contacts.dbf
 safari-asm demo.asm -- demo-arg
 safari-repl demo.bas
 safari-view open images\frog.png --mode st
