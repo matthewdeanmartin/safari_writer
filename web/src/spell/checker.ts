@@ -26,8 +26,8 @@ export async function loadSpellChecker(): Promise<SpellChecker> {
   if (cachedChecker) return cachedChecker;
 
   const [affResp, dicResp] = await Promise.all([
-    fetch('/dict/en_US.aff'),
-    fetch('/dict/en_US.dic'),
+    fetch('./dict/en_US.aff'),
+    fetch('./dict/en_US.dic'),
   ]);
 
   if (!affResp.ok || !dicResp.ok) {

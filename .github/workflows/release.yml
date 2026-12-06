@@ -83,12 +83,13 @@ jobs:
         env:
           EXPECTED: ${{ needs.bump.outputs.version }}
         run: |
-          WHEEL=$(ls dist/*.whl 2>/dev/null | head -1)
-          if [ -z "$WHEEL" ]; then
+          wheels=(dist/*.whl)
+          WHEEL=${wheels[0]}
+          if [[ ! -f "$WHEEL" ]]; then
             echo "::error::No wheel found in dist/"
             exit 1
           fi
-          if ! echo "$WHEEL" | grep -q "${EXPECTED}"; then
+          if [[ ${WHEEL##*/} != *-"${EXPECTED}"-* ]]; then
             echo "::error::Wheel ${WHEEL} does not contain expected version ${EXPECTED}"
             exit 1
           fi

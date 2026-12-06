@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Safari Base commands: GO / GOTO work, DISPLAY shows only the current record, LIST accepts a plain field list (LIST NAME, CITY), LIST STRUCTURE shows the structure, and CREATE without fields explains the syntax instead of crashing.
 - Safari Fed shows Mastodon posts and feed titles exactly as written; text in [brackets] no longer disappears and backslashes can't crash it.
 - Importing a Google Contacts CSV saved on Windows or by Excel no longer leaves stray characters at the line breaks in multi-line notes.
+- Load the web showcase’s spelling dictionary from its GitHub Pages project path.
 
 ## [0.1.5] - 2026-03-14
 ### Fixed
