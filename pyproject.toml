@@ -172,7 +172,7 @@ dev = [
     # The [all] extra pulls in google-re2, which has no cp315 wheel and fails to
     # build on Windows (missing absl headers). The base package is pure Python and
     # provides the `kaclm validate` functionality this repo actually uses.
-    "keepachangelog-manager-fork[stdlib]>=6.10.1",
+    "keepachangelog-manager-fork>=6.11.1",
 ]
 
 [tool.mypy]

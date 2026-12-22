@@ -26,8 +26,11 @@ uv run kaclm validate
 
 CI owns releases:
 
-- `.github/workflows/create_draft_release.yml` runs `kaclm github-release` to draft a GitHub release.
-- `.github/workflows/release.yml` runs `kaclm --json release-bump ...` when the release is published. It bumps the changelog and version and opens a PR.
+- `.github/workflows/prepare_release.yml` (**Prepare Release**, started by hand) bumps the changelog and version on a branch, runs `make check` and a build, then opens a PR.
+- `.github/workflows/create_draft_release.yml` drafts a GitHub release once that PR is merged.
+- `.github/workflows/release.yml` runs when the draft is published. It builds from the tag, checks that the versions agree, and uploads to PyPI.
+
+If a release fails, do not bump again. Fix it on `main`, run `kaclm release-rollback --tag TAG --retry --yes`, and publish the same version.
 
 So the local job ends at "entries are in `[Unreleased]` and `make check` passes". Do **not** run `kaclm release` locally unless the maintainer explicitly asks; it would conflict with the CI bump.
 
