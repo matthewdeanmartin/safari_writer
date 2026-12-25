@@ -50,7 +50,7 @@ safari-view = "safari_view.main:main"
 safari-view-tk = "safari_view.ui_tk.tk_app:main"
 
 [project.urls]
-"Homepage" = "https://github.com/matthewdeanmartin/safari_writer"
+"Homepage" = "https://matthewdeanmartin.github.io/safari_writer/"
 "Source" = "https://github.com/matthewdeanmartin/safari_writer"
 "Web version" = "https://matthewdeanmartin.github.io/safari_writer/"
 "Bug Tracker" = "https://github.com/matthewdeanmartin/safari_writer/issues"

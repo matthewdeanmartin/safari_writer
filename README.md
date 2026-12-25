@@ -1,5 +1,7 @@
 # safari_writer
 
+[Product page](https://matthewdeanmartin.github.io/safari_writer/)
+
 A retro word processor plus a family of keyboard-first companion tools.
 
 Main goals
