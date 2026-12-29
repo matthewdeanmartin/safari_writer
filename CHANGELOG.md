@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Safari Fed, F and B undo a favourite or boost when pressed again, and posts show whether you have favourited, boosted or bookmarked them.
 - Safari Reader downloads and feeds trust the same HTTPS certificates as your operating system.
 - Requires Python 3.15.
-- Safari BASIC is a new interpreter: real Atari BASIC, abbreviations such as GR. and F. included, checked against an emulated Atari. Numbers have ten decimal digits, so 0.1 + 0.2 is 0.3, and FOR I=5 TO 1 runs zero times, not once.
+- Rewrote Safari BASIC to be more ATARI compatible and to handle license incompatibility. Abbreviations such as GR. and F. work. Numbers have ten decimal digits, so 0.1 + 0.2 is 0.3, and FOR I=5 TO 1 runs zero times, not once.
 
 ### Added
 - Click in the editor to move the cursor.

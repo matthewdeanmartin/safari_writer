@@ -4,9 +4,8 @@
 
 ## As-built notes
 
-- 2026-12-29: `interpreter.py` was replaced, at the maintainer's request although the module is frozen. The old one was translated from a GPL program and could not be MIT-licensed. The language is now the engine in `safari_basic/engine/`, copied from safari_framework by `scripts/sync_safari_basic.py`; change it there. `interpreter.py` gives it streams and files, and `words.py` adds `TRON`, `TROFF`, `TAN`, `RND(-n)`, `'` and `OPEN #1,"name","w"`.
+- 2026-12-29: Rewrote BASIC to be more ATARI compatible and to handle license incompatibility. The language is now the engine in `safari_basic/engine/`, copied from safari_framework by `scripts/sync_safari_basic.py`; change it there. `interpreter.py` gives it streams and files, and `words.py` adds `TRON`, `TROFF`, `TAN`, `RND(-n)`, `'` and `OPEN #1,"name","w"`.
 - It is Atari BASIC with what `OPTION MODERN` adds always on. `DIM` for strings is allowed and not needed, `FOR I=5 TO 1` runs zero times, and numbers have ten decimal digits.
-- Do not copy from the history of `interpreter.py` before that date.
 
 ## Overview
 
