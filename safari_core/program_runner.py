@@ -191,9 +191,8 @@ def _run_basic(source: str, *, stdin_text: str | None) -> ProgramExecutionResult
         in_stream=io.StringIO(stdin_text or ""),
     )
     try:
-        basic_interp.reset()
-        for line in source.splitlines():
-            basic_interp.add_program_line(line.strip())
+        basic_interp.patience = 10  # as for Python
+        basic_interp.load_source(source)
         basic_interp.run_program()
         return ProgramExecutionResult(
             title="SAFARI BASIC OUTPUT",

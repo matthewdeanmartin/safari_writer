@@ -5,9 +5,9 @@ Safari Basic is the Atari BASIC-compatible language runtime used by Safari Write
 ## Features
 
 - **Macro Runtime**: Used by Safari Writer and Safari Fed to run `.BAS` automation scripts.
-- **Atari-Style Language**: Supports a subset of classic Atari BASIC syntax.
-- **Numeric Precision**: Uses modern floating-point precision.
-- **Mandatory DIM**: Strings and arrays must be explicitly dimensioned before use.
+- **Atari BASIC**: All of its statements and abbreviations, checked against an emulated Atari. Graphics and sound run, but have no screen or speaker here.
+- **Modern additions**: Functions and procedures with their own variables, `IF` blocks, `WHILE` and `REPEAT`, lists, dictionaries, `TRY`, and strings without `DIM`. Line numbers are optional.
+- **Atari numbers**: Ten decimal digits, so `0.1 + 0.2` is `0.3`.
 
 Safari Basic is not a separate end-user TUI. If you want an interactive shell, use **Safari REPL**.
 

@@ -71,6 +71,7 @@ class MacroContext:
           PBOOSTS     — boost count
           PFAVES      — favourite count
           PLINE1$ … PLINE9$  — individual post content lines (up to 9)
+          DOC, SEL    — lists of all document lines and all selected lines (by the runner)
           DOC1$ … DOC200$    — individual document lines (injected by runner)
           SEL1$ … SELN$      — selected lines (injected by runner)
         """

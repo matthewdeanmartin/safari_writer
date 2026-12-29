@@ -40,6 +40,8 @@ The runner injects the following read-only variables before your macro runs. No 
 | `CURSORCOL` | numeric | Cursor column (1-based) |
 | `SELCOUNT` | numeric | Number of selected lines |
 | `CLIPBOARD$` | string | Current clipboard text |
+| `DOC` | list | All document lines |
+| `SEL` | list | All selected lines |
 | `DOC1$` … `DOC200$` | string | Individual document lines |
 | `SEL1$` … `SELN$` | string | Selected lines |
 
@@ -128,38 +130,45 @@ Press **~** in Safari Fed on any post, select this macro, and the output is save
 60 GOTO 30
 ```
 
-> **Note:** `SEL1$` is always the first selected line. For a proper loop over all selections use `SEL1$`, `SEL2$`, etc. as separate variables — the interpreter does not support dynamic variable names.
+> **Note:** `DOC` and `SEL` are lists of all lines of the document and of the selection:
+>
+> ```basic
+> FOR EACH L$ IN SEL
+>   PRINT "> "; L$
+> NEXT
+> ```
 
 ______________________________________________________________________
 
 ## BASIC language reference
 
-Safari Basic implements a subset of Atari BASIC. The following are supported in macros:
+Safari Basic is Atari BASIC, abbreviations included, with modern additions. Line numbers are optional. The most useful in macros:
 
 | Statement | Example |
 |---|---|
 | `PRINT` | `PRINT "hello"; VAR$` |
 | `LET` (or bare assignment) | `LET X = 5` / `X = 5` |
-| `IF … THEN` | `IF X > 0 THEN PRINT "yes"` |
+| `IF … THEN … ELSE` | `IF X > 0 THEN PRINT "yes" ELSE PRINT "no"` |
+| `IF … THEN` / `ELSEIF` / `ELSE` / `ENDIF` | the same over several lines |
+| `WHILE` / `WEND`, `REPEAT` / `UNTIL` | `WHILE X < 5` … `WEND` |
+| `FOR EACH` / `NEXT` | `FOR EACH L$ IN DOC` … `NEXT` |
+| `FUNC` / `RETURN` / `ENDFUNC` | a function with variables of its own |
+| `PROC` / `ENDPROC` | the same without a result, called as `NAME(5)` |
+| `TRY` / `CATCH` / `ENDTRY` | go on after an error; `ERR$` says what it was |
 | `GOTO` | `GOTO 100` |
 | `GOSUB` / `RETURN` | `GOSUB 500` |
 | `FOR` / `NEXT` | `FOR I = 1 TO 10 : NEXT I` |
-| `DIM` | `DIM A$(40)` (required for user string vars) |
+| `DIM` | `DIM A(40)` (arrays only; a string needs none) |
 | `INPUT` | `INPUT NAME$` |
 | `DATA` / `READ` | `DATA "a","b" : READ X$` |
 | `REM` | `REM comment` |
 | `END` / `STOP` | `END` |
 
-String functions: `LEN`, `LEFT$`, `RIGHT$`, `MID$`, `STR$`, `VAL`, `CHR$`, `ASC`.
+String functions: `LEN`, `LEFT$`, `RIGHT$`, `MID$`, `STR$`, `VAL`, `CHR$`, `ASC`, `UPPER$`, `LOWER$`, `TRIM$`, `INSTR`. `+` joins strings.
+Lists and dictionaries: `L = [1, 2]`, `D = ["GOLD": 5]`, `L[0]`, `D["GOLD"]`, `APPEND L, X`, `REMOVE L, 0`, `SORT L`, `HAS`, `KEYS`, `SPLIT(A$, ",")`, `JOIN$(L, ",")`.
 Math functions: `SIN`, `COS`, `TAN`, `ABS`, `INT`, `SQR`, `SGN`, `EXP`, `LOG`, `RND`.
 
-> **Important:** User-defined string variables (variables you declare yourself, not the pre-injected ones) must be dimensioned with `DIM` before assignment:
->
-> ```basic
-> 10 DIM RESULT$(200)
-> 20 RESULT$ = "Hello"
-> 30 PRINT RESULT$
-> ```
+Numbers have ten decimal digits, as on the Atari, so `0.1 + 0.2` is `0.3`. A macro that runs for more than ten seconds is stopped, and nothing is inserted.
 
 ______________________________________________________________________
 

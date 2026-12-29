@@ -2,6 +2,7 @@ import contextlib
 import os
 import re
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
@@ -74,6 +75,35 @@ BASIC_KEYWORDS = [
     "CD",
     "AUTOSAVE",
     "EXAMPLES",
+    "APPEND",
+    "CATCH",
+    "CONTINUE",
+    "ELSE",
+    "ELSEIF",
+    "ENDFUNC",
+    "ENDIF",
+    "ENDPROC",
+    "ENDTRY",
+    "FUNC",
+    "GLOBAL",
+    "HAS",
+    "INSTR",
+    "JOIN$",
+    "KEYS",
+    "LEFT$",
+    "MID$",
+    "MOD",
+    "PROC",
+    "REMOVE",
+    "REPEAT",
+    "RIGHT$",
+    "SORT",
+    "SPLIT",
+    "TRY",
+    "UNTIL",
+    "UPPER$",
+    "WEND",
+    "WHILE",
 ]
 
 # Per-topic help entries
@@ -103,17 +133,23 @@ HELP_TOPICS = {
     "AUTOSAVE": "AUTOSAVE ON / AUTOSAVE OFF\n  Enable or disable automatic saving every 15 seconds.\n  Requires a filename (use SAVE first).",
     "PRINT": "PRINT expr[;expr...]\n  Output values. Use ; to suppress newline, , for tab.\n  Shorthand: ? expr",
     "INPUT": 'INPUT ["prompt";] var\n  Read a value from the user into a variable.',
-    "IF": "IF expr THEN statement\nIF expr THEN line_number\n  Conditional execution. No ELSE clause.",
+    "IF": "IF expr THEN statement\nIF expr THEN line_number\n  Conditional execution. ELSE may follow.\n  IF expr THEN alone begins a block, up to ELSEIF, ELSE or ENDIF.",
     "FOR": "FOR var = start TO end [STEP step]\n  Begin a counted loop. Must be closed with NEXT var.",
     "NEXT": "NEXT [var]\n  End of a FOR loop. Increments the variable and loops if not done.",
     "GOTO": "GOTO line_number\n  Jump execution to the specified line.",
     "GOSUB": "GOSUB line_number\n  Call a subroutine. Use RETURN to come back.",
     "RETURN": "RETURN\n  Return from a GOSUB call.",
-    "DIM": "DIM var(size)[, var2(size2)]\n  Dimension arrays or string variables.\n  DIM A(100) creates a numeric array.\n  DIM N$(50) creates a string that can hold 50 characters.",
+    "DIM": "DIM var(size)[, var2(size2)]\n  Dimension arrays or string variables.\n  DIM A(100) creates a numeric array.\n  DIM N$(50) creates a string that can hold 50 characters.\n  A string without DIM is as long as it needs to be.",
     "END": "END\n  Halt program execution.",
     "STOP": "STOP\n  Pause execution. Use CONT to resume.",
     "REM": "REM comment\n  A remark/comment. Also: ' comment",
-    "OPEN": 'OPEN #fd, "filename", "mode"\n  Open a file. Mode is "r" for read or "w" for write.',
+    "OPEN": 'OPEN #fd, "filename", "mode"\n  Open a file. Mode is "r" to read, "w" to write or "a" to add.',
+    "FUNC": "FUNC name(values)\n  ...\n  RETURN result\nENDFUNC\n  Make a function. Its variables are its own; GLOBAL name shares one.\n  If it returns a string, its name ends in $.",
+    "PROC": "PROC name(values)\n  ...\nENDPROC\n  Make a statement of your own. Call it as name(values).",
+    "WHILE": "WHILE expr ... WEND\n  Repeat as long as it is true. EXIT leaves, CONTINUE goes round again.",
+    "REPEAT": "REPEAT ... UNTIL expr\n  Repeat until it is true.",
+    "LISTS": 'L = [1, 2]    D = ["GOLD": 5]    L[0]    D["GOLD"]\n  APPEND L, x   REMOVE L, 0   FOR EACH X IN L ... NEXT\n  HAS(D, key)   KEYS(D)   LEN(L)   SPLIT(A$, ",")   JOIN$(L, ",")',
+    "TRY": "TRY ... CATCH ... ENDTRY\n  Go on after an error. ERR is its number and ERR$ says what it was.",
     "CLOSE": "CLOSE #fd\n  Close an open file.",
     "BYE": "BYE\n  Exit the REPL. Also: EXIT, QUIT",
     "HELP": "HELP [topic]\n  Show help. HELP alone lists commands.\n  HELP PRINT shows details for PRINT.",
@@ -206,6 +242,9 @@ class SafariREPL:
         Returns True if the REPL should continue, False if it should exit.
         """
         line = raw_line.strip()
+        if self.interpreter.waiting:  # the program asked something
+            self._attempt(lambda: self.interpreter.answer(raw_line))
+            return True
         if not line:
             return True
 
@@ -216,14 +255,19 @@ class SafariREPL:
         if match:
             num = int(match.group(1))
             text = match.group(2).strip()
-            self.interpreter._save_undo()
-            if not text:
-                if num in self.interpreter.lines:
-                    del self.interpreter.lines[num]
-            else:
-                self.interpreter.lines[num] = text
-            self.interpreter.line_order = sorted(self.interpreter.lines.keys())
+            if num > 32767:
+                self.print_out("LINE NUMBERS GO UP TO 32767")
+                return True
+            self.interpreter.remember()
             self.modified = True
+            if not text:
+                self.interpreter.lines.pop(num, None)
+                return True
+            self.interpreter.lines[num] = text
+            # As on the Atari, a wrong line is kept, and you hear about it at once.
+            if wrong := self.interpreter.check(num):
+                self.print_out(f"{num} ERROR-   {text}")
+                self.print_out(wrong)
             return True
 
         # Immediate Mode
@@ -245,17 +289,12 @@ class SafariREPL:
             return True
 
         if upper_line.startswith("RUN"):
-            try:
-                # Check for RUN <line>
-                parts = line.split()
-                start_line = (
-                    int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
-                )
-                self.interpreter.run_program(start_line)
-            except BasicError:
-                pass  # Already printed
-            except Exception as e:
-                self.print_out(f"INTERNAL ERROR: {e}")
+            # Check for RUN <line>
+            parts = line.split()
+            start_line = (
+                int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
+            )
+            self._attempt(lambda: self.interpreter.run_program(start_line))
             return True
 
         if upper_line.startswith("LOAD"):
@@ -287,14 +326,11 @@ class SafariREPL:
             return True
 
         if upper_line == "CLR":
-            self.interpreter._clear_vars()
+            self.interpreter.clear()
             return True
 
         if upper_line == "CONT":
-            if self.interpreter.stopped and self.interpreter.pc_idx >= 0:
-                self.interpreter.stopped = False
-                self.interpreter._run_loop()
-            else:
+            if not self._attempt(self.interpreter.cont):
                 self.print_out("CANNOT CONTINUE")
             return True
 
@@ -354,13 +390,18 @@ class SafariREPL:
             return True
 
         # If not a REPL command, it's a BASIC statement to execute immediately
+        self._attempt(lambda: self.interpreter.execute_immediate(line))
+        return True
+
+    def _attempt(self, act: Callable[[], bool | None]) -> bool:
+        """Run something. False if there was nothing to run."""
         try:
-            self.interpreter.execute_immediate(line)
-        except BasicError:
-            pass  # Already printed
+            return act() is not False
+        except BasicError as error:
+            if not self.interpreter.problem:  # otherwise it is on the screen already
+                self.print_out(f"{error}. CONT GOES ON")
         except Exception as e:
             self.print_out(f"INTERNAL ERROR: {e}")
-
         return True
 
     def _do_list(self, line: str) -> None:
@@ -402,12 +443,12 @@ class SafariREPL:
 
         try:
             with open(filename, "r", encoding="utf-8") as f:
-                self.interpreter.reset()
-                for source_line in f:
-                    self.process_line(source_line.strip())
-                self.current_filename = filename
-                self.modified = False
-                self.print_out(f"LOADED {filename}")
+                code = f.read()
+            self.interpreter.reset()
+            self.interpreter.load_source(code)
+            self.current_filename = filename
+            self.modified = False
+            self.print_out(f"LOADED {filename}")
         except Exception as e:
             self.print_out(f"ERROR LOADING {filename}: {e}")
 
@@ -457,20 +498,22 @@ class SafariREPL:
             self.print_out("INVALID PARAMETERS FOR RENUMBER")
             return
 
-        count = self.interpreter.renumber(start, step, from_line)
+        try:
+            count = self.interpreter.renumber(start, step, from_line)
+        except BasicError as error:
+            self.print_out(str(error).upper())
+            return
+        self.modified = True
         self.print_out(f"RENUMBERED {count} LINES")
 
     def _do_vars(self) -> None:
-        if not self.interpreter.vars and not self.interpreter.arrays:
+        variables, arrays = self.interpreter.variables(), self.interpreter.arrays()
+        if not variables and not arrays:
             self.print_out("NO VARIABLES")
-            return
-        for name, val in sorted(self.interpreter.vars.items()):
-            if isinstance(val, str):
-                self.print_out(f'{name} = "{val}"')
-            else:
-                self.print_out(f"{name} = {val}")
-        for name, arr in sorted(self.interpreter.arrays.items()):
-            self.print_out(f"{name}({len(arr) - 1}) = [ARRAY]")
+        for name, value in variables:
+            self.print_out(f"{name} = {value}")
+        for name, size in arrays:
+            self.print_out(f"{name}({size}) = [ARRAY]")
 
     def _do_edit(self, line: str) -> None:
         parts = line.split()
@@ -495,13 +538,12 @@ class SafariREPL:
         except ValueError:
             self.print_out("INVALID LINE NUMBER")
             return
-        self.interpreter._save_undo()
+        self.interpreter.remember()
         count = 0
-        for num in list(self.interpreter.line_order):
+        for num in self.interpreter.line_order:
             if start <= num <= end:
                 del self.interpreter.lines[num]
                 count += 1
-        self.interpreter.line_order = sorted(self.interpreter.lines.keys())
         if count:
             self.modified = True
             self.print_out(f"DELETED {count} LINE{'S' if count != 1 else ''}")
@@ -540,7 +582,7 @@ class SafariREPL:
         if not old_text:
             self.print_out("SEARCH TEXT CANNOT BE EMPTY")
             return
-        self.interpreter._save_undo()
+        self.interpreter.remember()
         count = 0
         for num in self.interpreter.line_order:
             source = self.interpreter.lines[num]
@@ -725,7 +767,6 @@ def main() -> None:
             break
         except KeyboardInterrupt:
             print("\nBREAK")
-            repl.interpreter.stopped = True
 
 
 if __name__ == "__main__":

@@ -9,12 +9,10 @@ def run_expr(expr: str) -> str:
     out = io.StringIO()
     interp = SafariBasic(out_stream=out)
     # Inject some variables for testing
-    interp.vars["A"] = 10.0
-    interp.vars["B"] = 20.0
-    interp.string_caps["S$"] = 100
-    interp.vars["S$"] = "HELLO"
-    interp.string_caps["T$"] = 100
-    interp.vars["T$"] = "WORLD"
+    interp.inject_variable("A", 10.0)
+    interp.inject_variable("B", 20.0)
+    interp.inject_variable("S$", "HELLO")
+    interp.inject_variable("T$", "WORLD")
 
     interp.execute_immediate(f"PRINT {expr}")
     return out.getvalue().strip()
@@ -74,7 +72,7 @@ def test_type_errors():
         run_expr("A + S$")
     with pytest.raises(BasicError, match="Type mismatch"):
         run_expr("S$ - T$")
-    with pytest.raises(BasicError, match="Type mismatch in comparison"):
+    with pytest.raises(BasicError, match="Type mismatch.*compared"):
         run_expr("A = S$")
 
 

@@ -22,6 +22,7 @@ from textual.containers import Container
 from textual.screen import Screen
 from textual.widgets import RichLog, Static
 
+from safari_basic.interpreter import BasicError
 from safari_basic.repl import SafariREPL
 from safari_repl.state import ReplState
 
@@ -244,6 +245,10 @@ class ReplEditorScreen(Screen):
         self._state = state
         self._buf = io.StringIO()
         self._repl = SafariREPL(out_stream=self._buf)
+        # The keyboard belongs to this screen: INPUT waits for the next line typed here,
+        # and a program without an end gives the screen back.
+        self._repl.interpreter.in_stream = None
+        self._repl.interpreter.patience = 5
         self._input_buffer = ""
         self._history_cursor = -1  # -1 means at the bottom (new input)
         self._temp_input = ""  # Store what user typed before browsing history
@@ -263,10 +268,11 @@ class ReplEditorScreen(Screen):
         self._buf = io.StringIO()
         self._repl.interpreter.out_stream = self._buf
         self._repl.out_stream = self._buf
-        for raw in code.splitlines():
-            stripped = raw.strip()
-            if stripped:
-                self._repl.interpreter.add_program_line(stripped)
+        try:
+            self._repl.interpreter.load_source(code)
+        except BasicError as exc:
+            self._pending_output.append(f"ERROR: {path.name}: {exc}")
+            return
         self._repl.current_filename = str(path)
         self._repl.modified = False
         self._pending_output.append(f"Loaded: {path.name}")
@@ -352,6 +358,12 @@ class ReplEditorScreen(Screen):
     def on_key(self, event: events.Key) -> None:
         if event.key == "enter":
             line = self._input_buffer.strip()
+            if self._repl.interpreter.waiting:
+                self._input_buffer = ""
+                self._execute_line(line)
+                self._refresh_input()
+                event.stop()
+                return
             self._input_buffer = ""
             self._history_cursor = -1
             self._temp_input = ""

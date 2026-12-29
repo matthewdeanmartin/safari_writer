@@ -1,934 +1,524 @@
+"""Safari BASIC for programs that print: macros, the REPL, and .BAS files.
+
+The language is that of ``engine``: Atari BASIC, with everything that OPTION MODERN adds
+always there. This module gives it streams in place of a television. What a program
+prints goes to ``out_stream``, INPUT reads ``in_stream``, and files are real files.
+"""
+
+from __future__ import annotations
+
 import io
-import math
-import random
 import re
 import sys
-from dataclasses import dataclass
-from typing import NoReturn, TextIO, cast
+import time
+from collections import deque
+from collections.abc import Iterable
+from decimal import Decimal
+from typing import TextIO, cast
+
+from safari_basic.engine.atascii import EOL
+from safari_basic.engine.blocks import NOTHING
+from safari_basic.engine.language import Line
+from safari_basic.engine.machine import Channel, Machine, MemoryDisk, number_lines
+from safari_basic.engine.numbers import BasicError as EngineError
+from safari_basic.engine.numbers import MixedTypes
+from safari_basic.engine.values import MOST, FreeText, Value, show_value
+from safari_basic.words import HostParser
+
+__all__ = ["BasicError", "SafariBasic"]
+
+_NUMBERED = re.compile(r"\s*(\d+)\s*(.*?)\s*$", re.DOTALL)
+_DEVICE = re.compile(r"\s*([A-Z])\d?:(?![\\/])", re.IGNORECASE)  # but C:\ is a folder
+_UNDO_LEVELS = 100
 
 
 class BasicError(Exception):
-    """Custom exception for runtime errors in the Safari Basic interpreter."""
+    """What went wrong, in words, with the line."""
 
 
-@dataclass
-class ForFrame:
-    var_name: str
-    end_value: float
-    step: float
-    line_number: int
-    stmt_index: int
+class _SizedText(FreeText):
+    """A string with a DIM: what does not fit is cut off."""
+
+    def __init__(self, machine: Machine, size: int) -> None:
+        super().__init__(machine)
+        self.size = size
+
+    def write(self, first: int, last: int, text: str, whole: bool) -> None:
+        super().write(first, last, text, whole)
+        self.words = self.words[: self.size]
 
 
-@dataclass
-class GosubFrame:
-    line_number: int
-    stmt_index: int
+class _File(Channel):
+    """An open file, as text, so that every letter there is can go into it."""
+
+    def __init__(self, stream: TextIO, mode: int) -> None:
+        super().__init__("D", mode)
+        self.stream = stream
 
 
-class Scanner:
-    def __init__(self, text: str):
-        self.text = text
-        self.pos = 0
-        self.length = len(text)
+class _TextMachine(Machine):
+    """The machine with streams. ``GRAPHICS`` and ``SOUND`` do nothing you can see."""
 
-    def remaining(self) -> str:
-        return self.text[self.pos :]
+    parser = HostParser
+    always_modern = True
 
-    def peek(self) -> str:
-        if self.pos < self.length:
-            return self.text[self.pos]
-        return ""
+    def __init__(self, host: SafariBasic) -> None:
+        self.host = host
+        self.given: dict[str, float | str | list[str]] = {}
+        """Variables from outside, which RUN does not clear."""
+        super().__init__(MemoryDisk())
 
-    def advance(self, count: int = 1) -> None:
-        self.pos = min(self.pos + count, self.length)
+    # -- variables -------------------------------------------------------
 
-    def skip_spaces(self) -> None:
-        while self.pos < self.length and self.text[self.pos] in (" ", "\t"):
-            self.pos += 1
+    def clear_variables(self) -> None:
+        super().clear_variables()
+        for name, value in self.given.items():
+            self.give(name, value)
 
-    def match_keyword(self, keyword: str) -> bool:
-        rem = self.remaining()
-        if not rem.upper().startswith(keyword.upper()):
-            return False
-        end_idx = len(keyword)
-        if end_idx >= len(rem):
-            return True
-        char_after = rem[end_idx]
-        if char_after.isalnum() or char_after in ("_", "$"):
-            return False
-        return True
+    def give(self, name: str, value: float | str | list[str]) -> None:
+        if isinstance(value, str):
+            self.texts[name] = FreeText(self, value[:MOST])
+        elif isinstance(value, list):
+            lines: list[Value] = [line[:MOST] for line in value[:MOST]]
+            self.numbers[name] = lines
+        else:
+            self.numbers[name] = Decimal(str(value))
 
-    def consume_keyword(self, keyword: str) -> bool:
-        if self.match_keyword(keyword):
-            self.advance(len(keyword))
-            return True
-        return False
+    def dim_text(self, name: str, size: int) -> None:
+        if not size:
+            raise EngineError(9)
+        self.texts[name] = _SizedText(self, size)
+
+    # -- output ----------------------------------------------------------
+
+    def write(self, number: int, words: str) -> None:
+        channel = self.channels.get(number & 15) if number >= 0 else None
+        if number == -1 or (channel and channel.device in ("E", "P")):
+            self.host.write(words.replace(EOL, "\n"))
+        elif isinstance(channel, _File):
+            if not channel.mode & 8:
+                raise EngineError(135)
+            channel.stream.write(words.replace(EOL, "\n"))
+        else:
+            super().write(number, words)
+
+    def _say(self, words: str) -> None:
+        self.host.fresh_line()
+        self.host.write(words + "\n")
+
+    def report(self, error: EngineError, line: int) -> None:
+        detail = error.detail
+        if isinstance(error, MixedTypes):
+            detail = f"Type mismatch. {detail}"
+        where = f" AT LINE {line}" if line else ""
+        self._say(f"ERROR-   {error.number}{where}: {detail}")
+        self.host.problem = f"{detail} (error {error.number}){where}"
+        self.stopped_line = line
+        self.close_files()
+
+    def refuse(self, shown: str, detail: str) -> None:
+        self.report(EngineError(17, detail), 0)
+
+    # -- files -----------------------------------------------------------
+
+    def open(self, number: int, mode: int, extra: int, name: str) -> None:
+        device = _DEVICE.match(name)
+        if device and device[1].upper() in ("E", "K", "P", "S"):
+            super().open(number, mode, extra, name)
+            return
+        if not 1 <= number <= 7:
+            raise EngineError(134, "Channels are numbered 1 to 7")
+        if number in self.channels:
+            raise EngineError(129)
+        kind = {4: "r", 8: "w", 9: "a"}.get(mode & 15)
+        path = name[device.end() :] if device else name
+        if kind is None or not path.strip():
+            raise EngineError(165 if kind else 144)
+        try:
+            # CLOSE closes it, or the end of the program.
+            stream = cast(TextIO, open(path, kind, encoding="utf-8"))
+        except FileNotFoundError:
+            raise EngineError(170, f"There is no file {path}") from None
+        except OSError as error:
+            raise EngineError(144, f"{path}: {error.strerror}") from error
+        self.channels[number] = _File(stream, mode)
+
+    def close(self, number: int) -> None:
+        channel = self.channels.get(number)
+        if isinstance(channel, _File):
+            channel.stream.close()
+        super().close(number)
+
+    def close_files(self) -> None:
+        for number in [n for n in self.channels if n]:
+            self.close(number)
+
+    def read_byte(self, number: int) -> int:
+        channel = self.channels.get(number & 15)
+        if not isinstance(channel, _File):
+            return super().read_byte(number)
+        if not channel.mode & 4:
+            raise EngineError(131)
+        letter = channel.stream.read(1)
+        if not letter:
+            raise EngineError(136)
+        return ord(EOL if letter == "\n" else letter)
+
+    # -- stopping and following ------------------------------------------
+
+    def stop(self) -> None:
+        super().stop()
+        self.host.stopped = True
+
+    def follow(self, on: bool, variables: bool) -> None:
+        """TRON and TROFF."""
+        self.host.follow(on, variables)
 
 
 class SafariBasic:
+    """A program and the machine that runs it.
+
+    ``lines`` is the program, and may be changed directly: number and text.
+    """
+
     def __init__(
         self, out_stream: TextIO | None = None, in_stream: TextIO | None = None
-    ):
-        self.out_stream = out_stream or sys.stdout
-        self.in_stream = in_stream or sys.stdin
-        self.files: dict[int, TextIO] = {}
-        self.tracing = False
-        self.trace_vars = False
+    ) -> None:
+        self.out_stream: TextIO = out_stream or sys.stdout
+        self.in_stream: TextIO | None = in_stream or sys.stdin
+        """None: INPUT stops the program with ``waiting``, until ``answer`` is called."""
+        self.patience: float | None = None
+        """Seconds after which a program is stopped, or None to let it run."""
         self.reset()
 
     def reset(self) -> None:
-        """Clears the entire program, variables, and state (NEW command)."""
+        """NEW: an empty machine."""
         self.lines: dict[int, str] = {}
-        self.line_order: list[int] = []
-        self._clear_vars()
-        self.halted = False
+        self._loaded: dict[int, str] | None = None
+        self._undo: deque[dict[int, str]] = deque(maxlen=_UNDO_LEVELS)
+        self._redo: list[dict[int, str]] = []
+        self.tracing = self.trace_vars = False
+        self._traced = 0
+        self._known: dict[str, str] = {}
         self.stopped = False
-        self.pc_idx = -1
-        self.stmt_idx = 0
-        self._undo_stack: list[dict[int, str]] = []
-        self._redo_stack: list[dict[int, str]] = []
+        self.problem = ""
+        self._paused = False
+        self._column = 0
+        if old := getattr(self, "machine", None):
+            old.close_files()
+        self.machine = _TextMachine(self)
 
-    def _save_undo(self) -> None:
-        self._undo_stack.append(self.lines.copy())
-        self._redo_stack.clear()
-        if len(self._undo_stack) > 100:
-            self._undo_stack.pop(0)
+    # -- the program -----------------------------------------------------
+
+    @property
+    def line_order(self) -> list[int]:
+        return sorted(self.lines)
+
+    def add_program_line(self, raw_line: str) -> None:
+        """Add, replace or remove one line. Without a number, it goes at the end."""
+        if not raw_line.strip():
+            return
+        if match := _NUMBERED.match(raw_line):
+            number, text = int(match[1]), match[2]
+            if number > 32767:
+                raise BasicError("Line numbers go up to 32767")
+            if text:
+                self.lines[number] = text
+            else:
+                self.lines.pop(number, None)
+        else:
+            self.lines[max(self.lines, default=0) + 10] = raw_line.rstrip()
+
+    def load_source(self, code: str) -> None:
+        """A whole program in place of the old one, with or without line numbers."""
+        try:
+            found = number_lines([line for line in code.splitlines() if line.strip()])
+        except EngineError as error:
+            raise BasicError(error.detail) from error
+        self.lines = {number: text for number, text, _ in found if text.strip()}
+
+    def check(self, number: int) -> str:
+        """Why a line cannot be read, or "". Abbreviations in it are written out."""
+        self._bring_over()
+        line = self.machine.lines[number]
+        if line.wrong:
+            return line.statements[0].label
+        self.lines[number] = line.full
+        return ""
+
+    def remember(self) -> None:
+        """Call this before changing ``lines``, so that it can be undone."""
+        self._undo.append(dict(self.lines))
+        self._redo.clear()
 
     def undo(self) -> bool:
-        if not self._undo_stack:
+        if not self._undo:
             return False
-        self._redo_stack.append(self.lines.copy())
-        self.lines = self._undo_stack.pop()
-        self.line_order = sorted(self.lines.keys())
+        self._redo.append(dict(self.lines))
+        self.lines = self._undo.pop()
         return True
 
     def redo(self) -> bool:
-        if not self._redo_stack:
+        if not self._redo:
             return False
-        self._undo_stack.append(self.lines.copy())
-        self.lines = self._redo_stack.pop()
-        self.line_order = sorted(self.lines.keys())
+        self._undo.append(dict(self.lines))
+        self.lines = self._redo.pop()
         return True
 
     def renumber(self, start: int = 10, step: int = 10, from_line: int = 0) -> int:
-        self._save_undo()
-        old_to_new = {}
-        new_lines = {}
-        current_new = start
-        for num in self.line_order:
-            if num >= from_line:
-                old_to_new[num] = current_new
-                current_new += step
-            else:
-                new_lines[num] = self.lines[num]
-                old_to_new[num] = num
-        keywords = ["GOTO", "GOSUB", "THEN", "RESTORE", "TRAP"]
-        kw_pattern = r"\b(" + "|".join(keywords) + r")\s+(\d+)\b"
+        """New numbers for the lines from ``from_line`` on. Returns how many."""
+        moving = [number for number in self.line_order if number >= from_line]
+        kept = [number for number in self.line_order if number < from_line]
+        last = start + step * (len(moving) - 1)
+        if step < 1 or start < 0 or last > 32767 or (kept and start <= kept[-1]):
+            raise BasicError("There is no room for these numbers")
+        new = {number: start + step * at for at, number in enumerate(moving)}
+        self.remember()
+        self.lines = {
+            new.get(number, number): _point_to(self.lines[number], new)
+            for number in self.line_order
+        }
+        return len(moving)
 
-        def replace_ref(match: re.Match[str]) -> str:
-            kw = match.group(1)
-            old_num = int(match.group(2))
-            if old_num in old_to_new:
-                return f"{kw} {old_to_new[old_num]}"
-            return match.group(0)
+    # -- running ---------------------------------------------------------
 
-        for old_num in self.line_order:
-            if old_num >= from_line:
-                source = self.lines[old_num]
-                new_source = re.sub(
-                    kw_pattern, replace_ref, source, flags=re.IGNORECASE
-                )
-                new_lines[old_to_new[old_num]] = new_source
-        self.lines = new_lines
-        self.line_order = sorted(self.lines.keys())
-        return len(old_to_new)
-
-    def _clear_vars(self) -> None:
-        self.vars: dict[str, float | str] = {}
-        self.arrays: dict[str, list[float]] = {}
-        self.string_caps: dict[str, int] = {}
-        self.for_stack: list[ForFrame] = []
-        self.gosub_stack: list[GosubFrame] = []
-
-    def print_out(self, text: str, end: str = "\n") -> None:
-        self.out_stream.write(text + end)
-        self.out_stream.flush()
-
-    def _error(self, message: str) -> NoReturn:
-        raise BasicError(message)
-
-    def _split_statements(self, text: str) -> list[str]:
-        stmts = []
-        current = []
-        in_string = False
-        i = 0
-        while i < len(text):
-            char = text[i]
-            if char == '"':
-                in_string = not in_string
-                current.append(char)
-            elif char == ":" and not in_string:
-                stmts.append("".join(current))
-                current = []
-            else:
-                current.append(char)
-                upper_tail = "".join(current).strip().upper()
-                if not in_string and (
-                    upper_tail.endswith("REM") or upper_tail.endswith("'")
-                ):
-                    if upper_tail.endswith("REM"):
-                        if len(upper_tail) == 3 or not upper_tail[-4].isalnum():
-                            current.extend(text[i + 1 :])
-                            break
-                    elif upper_tail.endswith("'"):
-                        current.extend(text[i + 1 :])
-                        break
-            i += 1
-        stmts.append("".join(current))
-        return stmts
+    def _bring_over(self) -> None:
+        """Give the machine the program, if it has changed."""
+        if self.lines == self._loaded:
+            return
+        machine = self.machine
+        machine.lines = {n: Line(n, text) for n, text in self.lines.items()}
+        machine.outline = NOTHING  # so that every line is read again
+        machine._changed = True
+        machine.link()
+        self._loaded = dict(self.lines)
 
     def run_program(self, start_line: int | None = None) -> None:
-        if start_line is not None:
-            if start_line not in self.lines:
-                self._error(f"Line {start_line} not found")
-            self.pc_idx = self.line_order.index(start_line)
-        else:
-            self.pc_idx = 0
-        self.stmt_idx = 0
-        self.halted = False
-        self.stopped = False
-        self._run_loop()
-
-    def _run_loop(self) -> None:
-        try:
-            while (
-                not self.halted
-                and not self.stopped
-                and 0 <= self.pc_idx < len(self.line_order)
-            ):
-                line_num = self.line_order[self.pc_idx]
-                if self.tracing:
-                    self.print_out(f"[{line_num}] ", end="")
-                text = self.lines[line_num]
-                statements = self._split_statements(text)
-                jumped = False
-                while self.stmt_idx < len(statements):
-                    stmt = statements[self.stmt_idx].strip()
-                    if stmt:
-                        vars_before = dict(self.vars) if self.trace_vars else None
-                        jumped = self._execute_statement(stmt)
-                        if self.trace_vars and vars_before is not None:
-                            for k, v in self.vars.items():
-                                if k not in vars_before or vars_before[k] != v:
-                                    val_str = (
-                                        f'"{v}"'
-                                        if isinstance(v, str)
-                                        else (
-                                            str(int(v))
-                                            if isinstance(v, float) and v == int(v)
-                                            else str(v)
-                                        )
-                                    )
-                                    self.print_out(f"  {k} = {val_str}")
-                        if self.halted or self.stopped or jumped:
-                            break
-                    self.stmt_idx += 1
-                if not jumped and not self.halted and not self.stopped:
-                    self.pc_idx += 1
-                    self.stmt_idx = 0
-        except BasicError as e:
-            line_str = (
-                self.line_order[self.pc_idx]
-                if 0 <= self.pc_idx < len(self.line_order)
-                else "IMMEDIATE"
-            )
-            self.print_out(f"ERROR: {e} AT LINE {line_str}")
-            raise e
-
-    def add_program_line(self, raw_line: str) -> None:
-        line = raw_line.strip()
-        if not line:
-            return
-        match = re.match(r"^(\d+)\s*(.*)", line)
-        if match:
-            num = int(match.group(1))
-            text = match.group(2).strip()
-            if not text:
-                if num in self.lines:
-                    del self.lines[num]
+        """Run until it ends, stops or waits. Raises BasicError if it fails."""
+        self._bring_over()
+        machine = self.machine
+        self._begin()
+        machine.run_command()
+        if start_line is not None and not self.problem:
+            if start_line not in machine.starts:
+                machine._halt()
+                machine.report(EngineError(12, f"There is no line {start_line}"), 0)
             else:
-                self.lines[num] = text
-            self.line_order = sorted(self.lines.keys())
-        else:
-            self.execute_immediate(line)
+                machine.pc = machine.starts[start_line]
+        self._go()
+
+    def execute_immediate(self, raw_line: str) -> None:
+        """Do something now, without storing it."""
+        line = raw_line.strip()
+        if line.upper() == "RUN":
+            self.run_program()
+            return
+        self._bring_over()
+        if self._paused:  # another command gives up the place of a stopped program
+            self.machine._halt()
+        self._begin()
+        self.machine.direct(line)
+        self._go()
 
     def execute_repl_line(self, raw_line: str) -> None:
-        self.add_program_line(raw_line)
+        """A numbered line is stored, and anything else is done now."""
+        if _NUMBERED.match(raw_line):
+            self.add_program_line(raw_line)
+        else:
+            self.execute_immediate(raw_line)
 
     def execute_code(self, code: str) -> None:
+        """Run a whole program. Raises BasicError if it fails."""
         self.reset()
-        for line in code.splitlines():
-            self.add_program_line(line.strip())
+        self.load_source(code)
         self.run_program()
 
     def run_and_capture(self, code: str) -> str:
-        buf = io.StringIO()
-        old_out = self.out_stream
-        self.out_stream = cast(TextIO, buf)
+        """What a program prints, with the error if there was one."""
+        kept, self.out_stream = self.out_stream, io.StringIO()
         try:
             self.execute_code(code)
+        except BasicError as error:
+            if not self.problem:  # it did not get as far as running
+                self.write(f"ERROR- {error}\n")
         finally:
-            self.out_stream = old_out
-        return buf.getvalue()
+            captured, self.out_stream = self.out_stream, kept
+        assert isinstance(captured, io.StringIO)
+        return captured.getvalue()
 
-    def execute_immediate(self, raw_line: str) -> None:
-        stmts = self._split_statements(raw_line.strip())
-        saved_pc, saved_stmt = self.pc_idx, self.stmt_idx
-        self.pc_idx, self.stmt_idx = -1, 0
-        jumped = False
+    def cont(self) -> bool:
+        """CONT. False if there is nothing to go on with."""
+        machine = self.machine
+        self._bring_over()
+        if self._paused:
+            self._begin()
+            self._go()
+            return True
+        if not self.stopped:
+            return False
+        self._begin()
+        machine.direct("CONT")
+        self._go()
+        return True
+
+    @property
+    def waiting(self) -> bool:
+        """The program wants an answer to INPUT."""
+        return self.in_stream is None and self.machine.state in ("line", "key")
+
+    def answer(self, words: str) -> None:
+        """What was typed at an INPUT."""
+        self._reply(words)
+        self.write("\n")
+        self._begin()
+        self._go()
+
+    def _begin(self) -> None:
+        self.stopped = self._paused = False
+        self.problem = ""
+        self._traced = 0
+        self.machine.watch = self._watch
+
+    def _go(self) -> None:
+        machine = self.machine
+        until = time.monotonic() + self.patience if self.patience else None
         try:
-            while self.stmt_idx < len(stmts):
-                stmt = stmts[self.stmt_idx].strip()
-                if stmt:
-                    jumped = self._execute_statement(stmt)
-                    if jumped:
-                        self._run_loop()
-                        break
-                    if self.halted or self.stopped:
-                        break
-                self.stmt_idx += 1
-        finally:
-            if not jumped:
-                self.pc_idx, self.stmt_idx = saved_pc, saved_stmt
+            while machine.state not in ("ready", "left"):
+                machine.run(0.5)
+                if machine.state in ("line", "key"):
+                    if self.in_stream is None:
+                        return
+                    self._read_answer(self.in_stream)
+                elif until and machine.state == "run" and time.monotonic() > until:
+                    self._paused = True
+                    self.fresh_line()
+                    raise BasicError(f"Still running after {self.patience:g} seconds")
+        except KeyboardInterrupt:
+            self._paused = machine.state == "run"
+            raise
+        self._show_changes()
+        self.out_stream.flush()
+        if self.problem:
+            raise BasicError(self.problem)
 
-    def _execute_statement(self, stmt: str) -> bool:
-        scanner = Scanner(stmt)
-        scanner.skip_spaces()
-        if scanner.consume_keyword("REM") or scanner.peek() == "'":
-            self.stmt_idx = 9999
-            return False
-
-        # Core Commands as Statements
-        if scanner.consume_keyword("RUN"):
-            start_line = None
-            scanner.skip_spaces()
-            if re.match(r"^\d+", scanner.remaining()):
-                start_line = int(self._eval_expr(scanner))
-            self.run_program(start_line)
-            return True
-        if scanner.consume_keyword("LIST"):
-            self._stmt_list(scanner)
-            return False
-        if scanner.consume_keyword("NEW"):
-            self.reset()
-            return True
-        if scanner.consume_keyword("CLR"):
-            self._clear_vars()
-            return False
-        if scanner.consume_keyword("CONT"):
-            if self.stopped and self.pc_idx >= 0:
-                self.stopped = False
-                self._run_loop()
-                return True
-            self._error("Cannot continue")
-        if scanner.consume_keyword("RENUMBER") or scanner.consume_keyword("REN"):
-            self.renumber()  # Default
-            return False
-        if scanner.consume_keyword("UNDO"):
-            self.undo()
-            return False
-        if scanner.consume_keyword("REDO"):
-            self.redo()
-            return False
-
-        if scanner.consume_keyword("PRINT") or scanner.consume_keyword("?"):
-            self._stmt_print(scanner)
-            return False
-        if scanner.consume_keyword("INPUT"):
-            self._stmt_input(scanner)
-            return False
-        if scanner.consume_keyword("LET"):
-            self._stmt_let(scanner)
-            return False
-        if scanner.consume_keyword("GOTO"):
-            return self._stmt_goto(scanner)
-        if scanner.consume_keyword("GOSUB"):
-            return self._stmt_gosub(scanner)
-        if scanner.consume_keyword("RETURN"):
-            return self._stmt_return(scanner)
-        if scanner.consume_keyword("IF"):
-            return self._stmt_if(scanner)
-        if scanner.consume_keyword("FOR"):
-            self._stmt_for(scanner)
-            return False
-        if scanner.consume_keyword("NEXT"):
-            return self._stmt_next(scanner)
-        if scanner.consume_keyword("DIM"):
-            self._stmt_dim(scanner)
-            return False
-        if scanner.consume_keyword("END"):
-            self.halted = True
-            return False
-        if scanner.consume_keyword("STOP"):
-            self.stopped = True
-            return False
-        if scanner.consume_keyword("TRON"):
-            scanner.skip_spaces()
-            if scanner.consume_keyword("VARS"):
-                self.trace_vars = True
-            self.tracing = True
-            return False
-        if scanner.consume_keyword("TROFF"):
-            self.tracing = False
-            self.trace_vars = False
-            return False
-        if scanner.consume_keyword("OPEN"):
-            self._stmt_open(scanner)
-            return False
-        if scanner.consume_keyword("CLOSE"):
-            self._stmt_close(scanner)
-            return False
-        if re.match(r"^[A-Za-z]", scanner.remaining()):
-            self._stmt_let(scanner)
-            return False
-        self._error("Syntax error")
-
-    def _stmt_list(self, scanner: Scanner) -> None:
-        scanner.skip_spaces()
-        start = 0
-        end = float("inf")
-        if scanner.remaining():
-            try:
-                start = int(self._eval_expr(scanner))
-                end = start
-                scanner.skip_spaces()
-                if scanner.peek() == ",":
-                    scanner.advance()
-                    end = int(self._eval_expr(scanner))
-            except (ValueError, BasicError):
-                pass
-        for num in self.line_order:
-            if start <= num <= end:
-                self.print_out(f"{num} {self.lines[num]}")
-
-    def _get_var_ref(self, scanner: Scanner) -> tuple[str, bool, int | None]:
-        scanner.skip_spaces()
-        match = re.match(r"^[A-Za-z][A-Za-z0-9_]*\$?", scanner.remaining())
-        if not match:
-            self._error("Expected variable")
-        assert match is not None
-        raw_name = match.group(0)
-        name, is_string = raw_name.upper(), raw_name.endswith("$")
-        scanner.advance(len(raw_name))
-        idx = None
-        scanner.skip_spaces()
-        if scanner.peek() == "(":
-            scanner.advance()
-            idx = int(self._eval_expr(scanner))
-            if idx < 0:
-                self._error("Negative array index")
-            scanner.skip_spaces()
-            if scanner.peek() != ")":
-                self._error("Missing ')'")
-            scanner.advance()
-        return name, is_string, idx
-
-    def _set_var(
-        self, name: str, is_string: bool, idx: int | None, val: float | str
-    ) -> None:
-        if is_string:
-            if not isinstance(val, str):
-                self._error("Type mismatch")
-            if name not in self.string_caps:
-                self._error("String not dimensioned")
-            if len(val) > self.string_caps[name]:
-                self._error("String too long")
-            self.vars[name] = val
+    def _read_answer(self, stream: TextIO) -> None:
+        self.out_stream.flush()
+        line = stream.readline()
+        if line:
+            self._reply(line.rstrip("\r\n"))
         else:
-            if isinstance(val, str):
-                self._error("Type mismatch")
-            if idx is not None:
-                if name not in self.arrays:
-                    self._error("Use of undimensioned array")
-                if idx >= len(self.arrays[name]):
-                    self._error("Array index out of bounds")
-                self.arrays[name][idx] = val
-            else:
-                self.vars[name] = val
+            self.machine.state = "run"
+            self.machine._failed(EngineError(136, "No more input"), self.machine.pc)
+        if not stream.isatty():
+            self.write("\n")  # nobody pressed RETURN where the output goes
+        self._column = 0
 
-    def _stmt_print(self, scanner: Scanner) -> None:
-        file_out = self.out_stream
-        scanner.skip_spaces()
-        if scanner.peek() == "#":
-            scanner.advance()
-            fd = int(self._eval_expr(scanner))
-            if fd not in self.files:
-                self._error(f"File not open: {fd}")
-            file_out = self.files[fd]
-            scanner.skip_spaces()
-            if scanner.peek() == ",":
-                scanner.advance()
-        newline = True
-        while scanner.remaining():
-            scanner.skip_spaces()
-            char = scanner.peek()
-            if not char:
-                break
-            if char == ";":
-                newline = False
-                scanner.advance()
-                continue
-            elif char == ",":
-                newline = False
-                scanner.advance()
-                file_out.write("\t")
-                continue
-            val = self._eval_expr(scanner)
-            out_str = (
-                str(val)
-                if isinstance(val, str)
-                else (str(int(val)) if val == int(val) else str(val))
+    def _reply(self, words: str) -> None:
+        machine = self.machine
+        if machine.state == "line":
+            machine.typed.append(words)
+        else:
+            machine.keys.extend(ord(letter) for letter in words + EOL)
+        machine.state = "run"
+
+    # -- output ----------------------------------------------------------
+
+    def write(self, words: str) -> None:
+        self.out_stream.write(words)
+        if words:
+            self._column = len(words) - words.rfind("\n") - 1
+
+    def print_out(self, text: str, end: str = "\n") -> None:
+        self.write(text + end)
+        self.out_stream.flush()
+
+    def fresh_line(self) -> None:
+        if self._column:
+            self.write("\n")
+
+    # -- variables and tracing -------------------------------------------
+
+    def inject_variable(self, name: str, value: float | str | list[str]) -> None:
+        """A variable from outside. It is there after RUN as well."""
+        self.machine.given[name.upper()] = value
+        self.machine.give(name.upper(), value)
+
+    def clear(self) -> None:
+        """CLR."""
+        self.machine.given.clear()
+        self.machine.clear_variables()
+
+    def variables(self) -> list[tuple[str, str]]:
+        """Names and values, as they would be typed."""
+        machine = self.machine
+        found = [(name, show_value(v, 1)) for name, v in machine.numbers.items()]
+        found += [(name, show_value(t.read(), 1)) for name, t in machine.texts.items()]
+        return sorted(found)
+
+    def arrays(self) -> list[tuple[str, str]]:
+        """Names and sizes."""
+        return [
+            (name, f"{array.first}" + (f",{array.second}" if array.second else ""))
+            for name, array in sorted(self.machine.arrays.items())
+        ]
+
+    def follow(self, on: bool, variables: bool) -> None:
+        if not on:
+            self._show_changes()
+        self.tracing, self.trace_vars = on, variables
+        self._known = dict(self.variables()) if variables else {}
+
+    def _watch(self, at: int) -> None:
+        if not self.tracing:
+            return
+        self._show_changes()
+        line = self.machine.owners[at]
+        if line != self._traced and line < 32768:
+            self._traced = line
+            self.fresh_line()
+            self.write(f"[{line}]\n")
+
+    def _show_changes(self) -> None:
+        if not self.trace_vars:
+            return
+        now = dict(self.variables())
+        for name, value in _changed(self._known, now):
+            self.fresh_line()
+            self.write(f"  {name} = {value}\n")
+        self._known = now
+
+
+def _changed(old: dict[str, str], new: dict[str, str]) -> Iterable[tuple[str, str]]:
+    return ((name, value) for name, value in new.items() if old.get(name) != value)
+
+
+_TARGETS = re.compile(
+    r"\b(GOTO|GO TO|GOSUB|THEN|ELSE|RESTORE|TRAP|RUN|G\.|GOS\.|RES\.|T\.)"
+    r"(\s*)(\d+(?:\s*,\s*\d+)*)(?![\d.]|\s*[-+*/^])",
+    re.IGNORECASE,
+)
+
+
+def _point_to(text: str, new: dict[int, int]) -> str:
+    """The line with the numbers it jumps to changed. Strings and comments stay."""
+
+    def change(match: re.Match[str]) -> str:
+        targets = re.sub(r"\d+", lambda n: str(new.get(int(n[0]), int(n[0]))), match[3])
+        return match[1] + match[2] + targets
+
+    made, rest = "", text
+    while rest:
+        code, quote, after = rest.partition('"')
+        comment = re.search(r"(?:^|:)\s*(?:REM\b|DATA\b|\.)|'", code, re.IGNORECASE)
+        if comment:
+            return (
+                made
+                + _TARGETS.sub(change, code[: comment.start()])
+                + rest[comment.start() :]
             )
-            file_out.write(out_str)
-            newline = True
-        if newline:
-            file_out.write("\n")
-        file_out.flush()
-
-    def _stmt_input(self, scanner: Scanner) -> None:
-        file_in, prompt = self.in_stream, "? "
-        scanner.skip_spaces()
-        if scanner.peek() == "#":
-            scanner.advance()
-            fd = int(self._eval_expr(scanner))
-            if fd not in self.files:
-                self._error(f"File not open: {fd}")
-            file_in, prompt = self.files[fd], ""
-            scanner.skip_spaces()
-            if scanner.peek() == ",":
-                scanner.advance()
-        else:
-            if scanner.peek() == '"':
-                prompt = str(self._eval_factor(scanner))
-                scanner.skip_spaces()
-                if scanner.peek() in (";", ","):
-                    scanner.advance()
-        while True:
-            name, is_string, idx = self._get_var_ref(scanner)
-            if file_in == self.in_stream:
-                self.out_stream.write(prompt)
-                self.out_stream.flush()
-            raw_in = file_in.readline()
-            if not raw_in and file_in != self.in_stream:
-                self._error("EOF")
-            raw_in = raw_in.rstrip("\r\n")
-            if is_string:
-                self._set_var(name, is_string, idx, raw_in)
-            else:
-                try:
-                    val = float(raw_in)
-                except ValueError:
-                    self._error("Input conversion failure")
-                self._set_var(name, is_string, idx, val)
-            scanner.skip_spaces()
-            if scanner.peek() == ",":
-                scanner.advance()
-                prompt = "? "
-                continue
-            break
-
-    def _stmt_let(self, scanner: Scanner) -> None:
-        name, is_string, idx = self._get_var_ref(scanner)
-        scanner.skip_spaces()
-        if scanner.peek() != "=":
-            self._error("Expected '='")
-        scanner.advance()
-        self._set_var(name, is_string, idx, self._eval_expr(scanner))
-
-    def _stmt_goto(self, scanner: Scanner) -> bool:
-        target = int(self._eval_expr(scanner))
-        if target not in self.lines:
-            self._error(f"Undefined line target {target}")
-        self.pc_idx, self.stmt_idx = self.line_order.index(target), 0
-        return True
-
-    def _stmt_gosub(self, scanner: Scanner) -> bool:
-        target = int(self._eval_expr(scanner))
-        if target not in self.lines:
-            self._error("Undefined line target")
-        self.gosub_stack.append(GosubFrame(self.pc_idx, self.stmt_idx + 1))
-        self.pc_idx, self.stmt_idx = self.line_order.index(target), 0
-        return True
-
-    def _stmt_return(self, scanner: Scanner) -> bool:
-        if not self.gosub_stack:
-            self._error("RETURN without GOSUB")
-        frame = self.gosub_stack.pop()
-        self.pc_idx, self.stmt_idx = frame.line_number, frame.stmt_index
-        return True
-
-    def _stmt_if(self, scanner: Scanner) -> bool:
-        cond = self._eval_expr(scanner)
-        scanner.skip_spaces()
-        if not scanner.consume_keyword("THEN"):
-            self._error("Expected THEN")
-        if (len(cond) > 0) if isinstance(cond, str) else (cond != 0.0):
-            scanner.skip_spaces()
-            if re.match(r"^\d+", scanner.remaining()):
-                return self._stmt_goto(scanner)
-            rem = scanner.remaining().strip()
-            if rem:
-                return self._execute_statement(rem)
-            return False
-        self.stmt_idx = 9999
-        return False
-
-    def _stmt_for(self, scanner: Scanner) -> None:
-        name, is_string, idx = self._get_var_ref(scanner)
-        if is_string or idx is not None:
-            self._error("FOR variable must be scalar numeric")
-        scanner.skip_spaces()
-        if scanner.peek() != "=":
-            self._error("Expected '='")
-        scanner.advance()
-        start_val = self._eval_expr(scanner)
-        scanner.skip_spaces()
-        if not scanner.consume_keyword("TO"):
-            self._error("Expected TO")
-        end_val = self._eval_expr(scanner)
-        step_val: float | str = 1.0
-        scanner.skip_spaces()
-        if scanner.consume_keyword("STEP"):
-            step_val = self._eval_expr(scanner)
-        if not (
-            isinstance(start_val, float)
-            and isinstance(end_val, float)
-            and isinstance(step_val, float)
-        ):
-            self._error("Type mismatch")
-        self.vars[name] = start_val
-        self.for_stack.append(
-            ForFrame(name, end_val, step_val, self.pc_idx, self.stmt_idx)
-        )
-
-    def _stmt_next(self, scanner: Scanner) -> bool:
-        if not self.for_stack:
-            self._error("NEXT without FOR")
-        scanner.skip_spaces()
-        var_name = (
-            self._get_var_ref(scanner)[0]
-            if re.match(r"^[A-Za-z]", scanner.remaining())
-            else None
-        )
-        frame_idx = -1
-        if var_name:
-            for i in range(len(self.for_stack) - 1, -1, -1):
-                if self.for_stack[i].var_name == var_name:
-                    frame_idx = i
-                    break
-            if frame_idx == -1:
-                self._error("NEXT variable mismatch")
-        else:
-            frame_idx = len(self.for_stack) - 1
-        frame = self.for_stack[frame_idx]
-        self.for_stack = self.for_stack[: frame_idx + 1]
-        var_val = self.vars.get(frame.var_name, 0.0)
-        if isinstance(var_val, str):
-            self._error("Type mismatch")
-        val = var_val + frame.step
-        self.vars[frame.var_name] = val
-        if (frame.step >= 0 and val <= frame.end_value) or (
-            frame.step < 0 and val >= frame.end_value
-        ):
-            self.pc_idx, self.stmt_idx = frame.line_number, frame.stmt_index + 1
-            return True
-        self.for_stack.pop()
-        return False
-
-    def _stmt_dim(self, scanner: Scanner) -> None:
-        while scanner.remaining():
-            scanner.skip_spaces()
-            name, is_string, idx = self._get_var_ref(scanner)
-            if idx is None:
-                self._error("DIM requires size")
-            if is_string:
-                self.string_caps[name], self.vars[name] = idx, ""
-            else:
-                self.arrays[name] = [0.0] * (idx + 1)
-            scanner.skip_spaces()
-            if scanner.peek() == ",":
-                scanner.advance()
-                continue
-            break
-
-    def _stmt_open(self, scanner: Scanner) -> None:
-        scanner.skip_spaces()
-        if scanner.peek() != "#":
-            self._error("Expected #")
-        scanner.advance()
-        fd = int(self._eval_expr(scanner))
-        scanner.skip_spaces()
-        if scanner.peek() != ",":
-            self._error("Expected ,")
-        scanner.advance()
-        filename = self._eval_expr(scanner)
-        scanner.skip_spaces()
-        if scanner.peek() != ",":
-            self._error("Expected ,")
-        scanner.advance()
-        mode = self._eval_expr(scanner)
-        if not isinstance(filename, str) or not isinstance(mode, str):
-            self._error("Type mismatch")
-        if fd in self.files:
-            self.files[fd].close()
-        try:
-            self.files[fd] = cast(
-                TextIO, open(filename, "r" if mode.lower() == "r" else "w")
-            )
-        except Exception as e:
-            self._error(f"Cannot open file: {e}")
-
-    def _stmt_close(self, scanner: Scanner) -> None:
-        scanner.skip_spaces()
-        if scanner.peek() != "#":
-            self._error("Expected #")
-        scanner.advance()
-        fd = int(self._eval_expr(scanner))
-        if fd in self.files:
-            self.files[fd].close()
-            del self.files[fd]
-
-    def _eval_expr(self, scanner: Scanner) -> float | str:
-        """Evaluates an expression, handling relational operators with lowest precedence."""
-        left = self._eval_sum(scanner)
-        while scanner.remaining():
-            scanner.skip_spaces()
-            rel_op, rem = None, scanner.remaining()
-            for r in ("<=", ">=", "<>", "<", ">", "="):
-                if rem.startswith(r):
-                    rel_op = r
-                    break
-            if rel_op:
-                scanner.advance(len(rel_op))
-                right = self._eval_sum(scanner)
-                if (
-                    isinstance(left, float)
-                    and isinstance(right, float)
-                    or isinstance(left, str)
-                    and isinstance(right, str)
-                ):
-                    if rel_op == "=":
-                        res = left == right
-                    elif rel_op == "<>":
-                        res = left != right
-                    elif rel_op == "<":
-                        res = left < right
-                    elif rel_op == ">":
-                        res = left > right
-                    elif rel_op == "<=":
-                        res = left <= right
-                    else:  # rel_op == ">="
-                        res = left >= right
-                    left = 1.0 if res else 0.0
-                else:
-                    self._error("Type mismatch in comparison")
-            else:
-                break
-        return left
-
-    def _eval_sum(self, scanner: Scanner) -> float | str:
-        """Evaluates addition and subtraction, which have higher precedence than comparisons."""
-        left = self._eval_term(scanner)
-        while scanner.remaining():
-            scanner.skip_spaces()
-            op = scanner.peek()
-            if op in ("+", "-"):
-                scanner.advance()
-                right = self._eval_term(scanner)
-                if op == "+":
-                    if (
-                        isinstance(left, str)
-                        and isinstance(right, str)
-                        or isinstance(left, float)
-                        and isinstance(right, float)
-                    ):
-                        left = left + right
-                    else:
-                        self._error("Type mismatch")
-                else:
-                    if isinstance(left, str) or isinstance(right, str):
-                        self._error("Type mismatch")
-                    left = left - right
-            else:
-                break
-        return left
-
-    def _eval_term(self, scanner: Scanner) -> float | str:
-        left = self._eval_power(scanner)
-        while scanner.remaining():
-            scanner.skip_spaces()
-            op = scanner.peek()
-            if op in ("*", "/"):
-                scanner.advance()
-                right = self._eval_power(scanner)
-                if isinstance(left, str) or isinstance(right, str):
-                    self._error("Type mismatch")
-                if op == "*":
-                    left = left * right
-                else:
-                    if right == 0:
-                        self._error("Division by zero")
-                    left = left / right
-            else:
-                break
-        return left
-
-    def _eval_power(self, scanner: Scanner) -> float | str:
-        left = self._eval_factor(scanner)
-        scanner.skip_spaces()
-        if scanner.peek() == "^":
-            scanner.advance()
-            right = self._eval_power(scanner)
-            if isinstance(left, str) or isinstance(right, str):
-                self._error("Type mismatch")
-            left = math.pow(left, right)
-        return left
-
-    def _eval_factor(self, scanner: Scanner) -> float | str:
-        scanner.skip_spaces()
-        char = scanner.peek()
-        if char == "(":
-            scanner.advance()
-            val = self._eval_expr(scanner)
-            scanner.skip_spaces()
-            if scanner.peek() != ")":
-                self._error("Missing ')'")
-            scanner.advance()
-            return val
-        if char == '"':
-            scanner.advance()
-            start = scanner.pos
-            while scanner.peek() and scanner.peek() != '"':
-                scanner.advance()
-            val = scanner.text[start : scanner.pos]
-            if scanner.peek() == '"':
-                scanner.advance()
-            else:
-                self._error("Unterminated string")
-            return val
-        if char == "-":
-            scanner.advance()
-            val = self._eval_factor(scanner)
-            if isinstance(val, str):
-                self._error("Type mismatch")
-            return -val
-        if char == "+":
-            scanner.advance()
-            return self._eval_factor(scanner)
-        # rem = scanner.remaining().upper() # dead code?
-        for func in [
-            "SIN",
-            "COS",
-            "TAN",
-            "ABS",
-            "INT",
-            "SQR",
-            "SGN",
-            "EXP",
-            "LOG",
-            "RND",
-            "LEN",
-            "VAL",
-            "STR$",
-            "CHR$",
-            "ASC",
-        ]:
-            if scanner.match_keyword(func):
-                scanner.advance(len(func))
-                scanner.skip_spaces()
-                if scanner.peek() != "(":
-                    self._error(f"Function {func} requires '('")
-                scanner.advance()
-                arg = self._eval_expr(scanner)
-                scanner.skip_spaces()
-                if scanner.peek() != ")":
-                    self._error("Missing ')'")
-                scanner.advance()
-                if func == "LEN":
-                    return (
-                        float(len(arg))
-                        if isinstance(arg, str)
-                        else self._error("Type mismatch")
-                    )
-                if func == "VAL":
-                    return (
-                        float(arg)
-                        if isinstance(arg, str)
-                        and arg.replace(".", "", 1).replace("-", "", 1).isdigit()
-                        else 0.0
-                    )
-                if func == "STR$":
-                    return (
-                        str(int(arg))
-                        if isinstance(arg, float) and arg == int(arg)
-                        else str(arg)
-                    )
-                if func == "CHR$":
-                    return (
-                        chr(int(arg))
-                        if isinstance(arg, float)
-                        else self._error("Type mismatch")
-                    )
-                if func == "ASC":
-                    return float(ord(arg[0])) if isinstance(arg, str) and arg else 0.0
-                if isinstance(arg, str):
-                    self._error("Type mismatch")
-                if func == "SIN":
-                    return math.sin(arg)
-                if func == "COS":
-                    return math.cos(arg)
-                if func == "TAN":
-                    return math.tan(arg)
-                if func == "ABS":
-                    return abs(arg)
-                if func == "INT":
-                    return float(math.floor(arg))
-                if func == "SQR":
-                    return math.sqrt(arg)
-                if func == "SGN":
-                    return 1.0 if arg > 0 else (-1.0 if arg < 0 else 0.0)
-                if func == "EXP":
-                    return math.exp(arg)
-                if func == "LOG":
-                    return math.log(arg)
-                if func == "RND":
-                    if arg < 0:
-                        random.seed(abs(arg))
-                    return random.random()
-        match = re.match(r"^[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?", scanner.remaining())
-        if match:
-            val_str = match.group(0)
-            scanner.advance(len(val_str))
-            return float(val_str)
-        if char.isalpha():
-            name, is_string, idx = self._get_var_ref(scanner)
-            if is_string:
-                return self.vars.get(name, "")
-            if idx is not None:
-                if name not in self.arrays:
-                    self._error("Use of undimensioned array")
-                if idx >= len(self.arrays[name]):
-                    self._error("Array index out of bounds")
-                return self.arrays[name][idx]
-            return self.vars.get(name, 0.0)
-        self._error("Syntax error in expression")
-
-    def inject_variable(self, name: str, value: float | str) -> None:
-        name = name.upper()
-        if isinstance(value, str):
-            if not name.endswith("$"):
-                name += "$"
-            self.string_caps[name], self.vars[name] = max(len(value), 1024), value
-        else:
-            self.vars[name] = float(value)
+        made += _TARGETS.sub(change, code)
+        if quote:
+            words, end, after = after.partition('"')
+            made += quote + words + end
+        rest = after
+    return made

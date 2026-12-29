@@ -1,5 +1,9 @@
 # Safari Basic (Modern REPL Subset) — Compact Specification
 
+> **As built since 2026-12-29:** the interpreter does all of Atari BASIC and more. Where this differs, the newer rules hold: strings need no `DIM` (4.2), lists may hold strings (4.4), `IF` has `ELSE` and blocks (5.6), `PEEK`, `POKE` and `USR` work on a pretend machine, and numbers have ten decimal digits (4.1). See `docs/modules/safari_basic.md` and `HELP` in the REPL.
+
+______________________________________________________________________
+
 ## 1. Scope
 
 This document specifies a modern implementation of **Safari Basic for the 8-bit family**, focused on the distinctive **language and REPL behavior** rather than original hardware integration.

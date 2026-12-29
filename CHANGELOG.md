@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Safari Fed, F and B undo a favourite or boost when pressed again, and posts show whether you have favourited, boosted or bookmarked them.
 - Safari Reader downloads and feeds trust the same HTTPS certificates as your operating system.
 - Requires Python 3.15.
+- Safari BASIC is a new interpreter: real Atari BASIC, abbreviations such as GR. and F. included, checked against an emulated Atari. Numbers have ten decimal digits, so 0.1 + 0.2 is 0.3, and FOR I=5 TO 1 runs zero times, not once.
 
 ### Added
 - Click in the editor to move the cursor.
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Safari Fed loads older posts when you move past the bottom of Home, instead of stopping at the latest 20.
 - Safari Fed has a Notices folder for favourites, boosts, follows and other notifications, grouped per post.
 - Safari Fed collapses content warnings (V shows the text), numbers links and media with their alt text (L opens one), shows poll results, and P opens a post in your web browser.
+- Macros and BASIC programs can use functions, IF blocks, WHILE, lists, dictionaries and TRY, need no line numbers, and need no DIM for strings. DOC and SEL are lists of the document's and the selection's lines.
 
 ### Fixed
 - Typing a backslash (for example a Windows path) no longer crashes the editor when the cursor sits right after it.
@@ -45,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Safari Fed shows Mastodon posts and feed titles exactly as written; text in [brackets] no longer disappears and backslashes can't crash it.
 - Importing a Google Contacts CSV saved on Windows or by Excel no longer leaves stray characters at the line breaks in multi-line notes.
 - Load the web showcase’s spelling dictionary from its GitHub Pages project path.
+- A macro or BASIC program that never ends is stopped, and no longer freezes the app. INPUT works in the REPL screen.
+- The word count macro counts the whole document, not an estimate from its first ten lines.
 
 ## [0.1.5] - 2026-03-14
 ### Fixed

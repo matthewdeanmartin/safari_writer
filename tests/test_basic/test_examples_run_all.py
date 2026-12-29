@@ -27,7 +27,7 @@ def _configure_example_runtime(
     monkeypatch: pytest.MonkeyPatch, example_name: str
 ) -> str:
     if example_name == "guess.bas":
-        monkeypatch.setattr("safari_basic.interpreter.random.random", lambda: 0.49)
+        monkeypatch.setattr("safari_basic.words.dice.random", lambda: 0.495)
     return EXAMPLE_INPUTS.get(example_name, "")
 
 

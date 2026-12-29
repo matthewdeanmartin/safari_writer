@@ -34,12 +34,14 @@ def run_macro(
 
     # Capture PRINT output
     buf = io.StringIO()
-    interp = SafariBasic(out_stream=buf)
+    interp = SafariBasic(out_stream=buf, in_stream=io.StringIO())
 
     # Load program lines
-    interp.reset()
-    for raw in code.splitlines():
-        interp.add_program_line(raw.strip())
+    interp.patience = 10  # a macro without an end must not take the editor with it
+    try:
+        interp.load_source(code)
+    except BasicError as exc:
+        return "", f"MACRO ERROR: {exc}"
 
     # Inject context variables after reset so they aren't cleared
     variables = context.build_variable_map()
@@ -48,6 +50,10 @@ def run_macro(
             interp.inject_variable(name, value)  # type: ignore[arg-type]
         except Exception:
             pass  # skip variables the interpreter can't handle
+
+    # The whole document and the selection, as lists
+    interp.inject_variable("DOC", list(context.document_lines))
+    interp.inject_variable("SEL", context.selected_lines())
 
     # Pre-inject document lines as DOC1$ … DOC200$
     doc_lines = context.document_lines[:_MAX_DOC_LINES]

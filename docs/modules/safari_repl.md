@@ -37,6 +37,9 @@ Safari REPL supports the classic immediate-mode workflow:
 - Enter an unnumbered line to run it immediately.
 - **F2** runs `LIST`.
 - **F5** runs `RUN`.
+- When a program asks for something with `INPUT`, type the answer at the prompt.
+- A program that is still running after five seconds is stopped. `CONT` goes on with it.
+- Abbreviations such as `GR.` and `F.` are written out when you `LIST`.
 - Typing `BYE`, `EXIT`, or `QUIT` returns to the main menu.
 
 ## REPL Screen Shortcuts
