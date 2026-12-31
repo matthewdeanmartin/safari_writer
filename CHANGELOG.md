@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-31
 ### Changed
 - The editor wraps paragraphs at the window width on screen instead of inserting line breaks into the document. Up and Down move through wrapped lines; code files scroll sideways instead of wrapping.
 - Undo works a word at a time instead of a letter at a time, and Ctrl+Y redoes.
@@ -118,7 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Application created
 
-[Unreleased]: https://github.com/matthewdeanmartin/safari_writer/compare/v0.1.5...HEAD
+[0.2.0]: https://github.com/matthewdeanmartin/safari_writer/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/matthewdeanmartin/safari_writer/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/matthewdeanmartin/safari_writer/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/matthewdeanmartin/safari_writer/compare/v0.1.2...v0.1.3
