@@ -1,6 +1,6 @@
 [project]
 name = "safari-writer"
-version = "0.1.5"
+version = "0.2.0"
 description = "A retro word processor for the terminal, inspired by AtariWriter, with a Mastodon client, card file, file manager and other companion tools"
 requires-python = ">=3.15"
 authors = [

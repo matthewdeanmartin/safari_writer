@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "tag": "v0.2.0",
+  "version": "0.2.0",
+  "base_sha": "f418286c9d34e8a2d796274ca6a8f2cd5fe84291",
+  "component": "default",
+  "repository": "matthewdeanmartin/safari_writer",
+  "release_id": null,
+  "tag_sha": "",
+  "changelog": "CHANGELOG.md",
+  "version_files": [
+    "pyproject.toml",
+    "uv.lock"
+  ]
+}
